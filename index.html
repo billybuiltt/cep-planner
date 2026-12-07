@@ -1,9 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
+<!-- CSP: the page may load only the two pinned cdnjs scripts and may not send data anywhere.
+     The sha256 values are hashes of the inline style and script blocks below: if you edit either block,
+     recompute its hash or the browser will block it (the page stops working rather than becoming unsafe). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-zQHEWhP6ffQd1wX0gBsnRPUTCQH71OmwSpjqNsQkFU8='; style-src 'sha256-3GmX2RS1TAB3s1JzjXFf2vVOD0d6Sdd5uUaWyESgzQk='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snap-on CEP – Daily Prelist Planner</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
 <style>
 :root{--navy:#142D4E;--blue:#244F73;--pale:#EAF0F6;--ink:#1E2937;--line:#D5DEE8;--bg:#fff}
 @media(prefers-color-scheme:dark){:root{--pale:#1c2a3a;--ink:#e5ecf4;--line:#33465c;--bg:#0f1722;--navy:#9cc2e8;--blue:#244F73}}
@@ -15,30 +19,23 @@ button{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px
 .card{background:var(--pale);border-radius:8px;padding:10px}.card b{display:block;font-size:11px;opacity:.7}
 .shop{background:var(--blue);color:#fff;padding:6px 10px;border-radius:6px 6px 0 0;margin-top:10px;font-weight:700}
 .row{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:6px 10px;border:1px solid var(--line);border-top:0}
-.warn{color:#b45309;font-weight:700}.tiny{font-size:12px;opacity:.75}
+.warn{color:#b45309;font-weight:700}.tiny{font-size:12px;opacity:.75}#msg{margin-top:8px}
+.alert{border:2px solid #b45309;background:#FFF5CC;color:#1E2937;border-radius:8px;padding:8px 12px;margin:12px 0}.alert ul{margin:4px 0 0;padding-left:20px}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{background:var(--navy);color:var(--bg);text-align:left}
 td,th{border:1px solid var(--line);padding:4px 6px}.ppd{background:#E2EEFA;color:#1E2937}.ver{background:#FFF5CC;color:#1E2937}.cur{background:#E1F2E6;color:#1E2937}
 @media print{.noprint{display:none}body{padding:0}}
-</style><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-</head><body>
-<div id="gate" class="noprint" hidden><h1>TRUCK A: MY DAY</h1><p>Sign in to use the planner.</p><button id="signin">Sign in with Google</button><div id="gmsg" class="warn" style="margin-top:8px"></div></div>
+</style></head><body>
 <div id="app">
 <div class="noprint">
 <h1>TRUCK A: MY DAY</h1><div class="tiny">Daily Prelist &amp; Sales Planner · runs entirely in your browser — files are never uploaded</div>
 <div class="drop">Daily Prelist (PDF)<br><input type="file" id="pre" accept=".pdf"></div>
 <div class="drop">Weekly Unresolved (Excel)<br><input type="file" id="unr" accept=".xlsx,.xlsm"></div>
-<button id="go">Build Today's Review</button> <button id="pr">Print / Save PDF</button> <button id="signout" hidden>Sign out</button>
-<div id="msg" class="tiny" style="margin-top:8px"></div></div>
+<button id="go">Build Today's Review</button> <button id="pr">Print / Save PDF</button>
+<div id="msg" class="tiny"></div></div>
 <div id="out"></div>
 </div>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-/* ===== SIGN-IN SETUP (see README) =====
-   Paste your Firebase web-app config below and list the Google accounts allowed in.
-   Leave FIREBASE_CONFIG as null to run without sign-in while testing. */
-const FIREBASE_CONFIG=null;
-const ALLOWED_EMAILS=[]; // e.g. ["you@gmail.com"] — empty means nobody is let in
 const SECTIONS=["On Order","Needs","Quotes"];
 const norm=s=>String(s??"").replace(/\s+/g," ").trim();
 const money=v=>{const n=parseFloat(String(v).replace(/,/g,""));return isNaN(n)?"—":"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})};
@@ -46,7 +43,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const $=id=>document.getElementById(id);
 
 async function pdfPages(file){
-  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,pages=[];
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise,pages=[];
   for(let i=1;i<=pdf.numPages;i++){
     const tc=await(await pdf.getPage(i)).getTextContent(),rows=[];
     tc.items.forEach(it=>{if(!it.str.trim())return;const y=it.transform[5],x=it.transform[4];
@@ -55,21 +52,25 @@ async function pdfPages(file){
     pages.push(rows.map(r=>r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(" ")).join("\n"));
   }return pages;
 }
+// Excel can store account numbers as numbers and drop leading zeros; pad both sides to 9 digits.
+const pad9=a=>String(a).padStart(9,"0");
+const REQ_COLS=["Account","Aging","Balance","Open to Buy","MM","COL MTD","Last Pay Dt Format"];
 async function loadUnresolved(file){
-  const wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),data={};
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),data={},missing=[];
   for(const sh of ["List","PPD"]){
-    if(!wb.SheetNames.includes(sh))continue;
-    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:""});if(!rows.length)continue;
-    const hd=rows[0].map(norm);
+    if(!wb.SheetNames.includes(sh)){missing.push(`Sheet "${sh}" not found`);continue}
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:""});
+    if(!rows.length){missing.push(`Sheet "${sh}" is empty`);continue}
+    const hd=rows[0].map(norm),gone=REQ_COLS.filter(c=>!hd.includes(c));
+    if(gone.length)missing.push(`Sheet "${sh}" is missing column${gone.length>1?"s":""}: ${gone.join(", ")}`);
     rows.slice(1).forEach(v=>{const o={};hd.forEach((h,i)=>o[h]=v[i]);
       const a=String(o.Account??"").replace(/\D/g,"");
-      if(a.length>=8){o._sheet=sh;o._account=a;data[a]=o}});
-  }return data;
+      if(a.length>=1&&a.length<=9){o._sheet=sh;o._account=pad9(a);data[o._account]=o}});
+  }return{data,missing};
 }
 const PAT={"Stops":/Number of Stops\s+(\d+)/i,"Customers":/Number of Customers\s+(\d+)/i,"Active RA":/Number of Active RA\s+(\d+)/i,"Active EC":/Number of Active EC\s+(\d+)/i,
 "Needs count":/Total Needs\s+(\d+)/i,"Needs value":/Total Value of Needs\s+([\d,]+\.\d{2})/i,"On Order count":/Total On Order\s+(\d+)/i,
 "On Order value":/Total Value of On Order\s+([\d,]+\.\d{2})/i,"Quotes count":/Total Quotes\s+(\d+)/i,"Quotes value":/Total Value Quotes\s+([\d,]+\.\d{2})/i};
-const SHOPS=["BMW","AUDI","PORSCHE","REEVES VW","REEVES VOLKSWAGEN","MASERATI","LAND ROVER","MURPHY","TOYOTA","HONDA","MERCEDES","LEXUS","FORD","CHEVROLET","NISSAN","SUBARU","JAGUAR","VOLVO","JEEP","CADILLAC","HYUNDAI","KIA","ACURA","INFINITI","GENESIS","MITSUBISHI"];
 const PH=/\b\d{3}[- ]\d{3}[- ]\d{4}\b/;
 const LABEL=/^(On Order|Needs|Quotes|Service|RA History|RA2 History|RA|EC|SUB|Accounts)\b/;
 const CUSTL=/^(.+?)\s+(\d{3}-\d{3}-\d{4})\s+O2B:/;
@@ -78,7 +79,7 @@ function extract(pages){
   for(const k in PAT){const m=sum.match(PAT[k]);if(m)stats[k]=m[1]}
   const rec={};SECTIONS.forEach(s=>rec[s]=[]);const seen=new Set(),acct={};
   let shop="SHOP NOT IDENTIFIED — REVIEW",cust="",last=null,cur=null,orph=[];
-  const commit=()=>{if(cur&&cur.acct)acct[cur.acct]={type:cur.type,bal:cur.bal,agreed:cur.agreed};cur=null};
+  const commit=()=>{if(cur&&cur.acct)acct[pad9(cur.acct)]={type:cur.type,bal:cur.bal,agreed:cur.agreed,cust:cur.cust,shop:cur.shop};cur=null};
   pages.slice(1).forEach((text,pi)=>{
     text.split("\n").map(norm).filter(Boolean).forEach(line=>{
       let m;
@@ -100,7 +101,7 @@ function extract(pages){
       last=null;
       if(LABEL.test(line))orph=[];
       else if(!cur&&!DT&&line.endsWith(",")&&!PH.test(line)){orph.push(line.replace(/,$/,""));return}
-      if((m=line.match(/^(EC|SUB)-/))){commit();cur={type:m[1],acct:null,bal:null,agreed:null,ttl:4};line=line.replace(/^(EC|SUB)-\s*/,"");if(!line)return}
+      if((m=line.match(/^(EC|SUB)-/))){commit();cur={type:m[1],acct:null,bal:null,agreed:null,ttl:4,cust,shop};line=line.replace(/^(EC|SUB)-\s*/,"");if(!line)return}
       if(cur){
         const am=line.match(/^\s*(\d{9})(?!\d)\s*(.*)$/);let rest=line;
         if(am&&!cur.acct){cur.acct=am[1];rest=am[2]}
@@ -110,12 +111,17 @@ function extract(pages){
       }
     });
   });
+  commit(); // keep an EC/SUB row that sits at the very end of the report
   return{stats,rec,acct};
 }
 const fmt=v=>typeof v==="number"&&v>20000?XLSX.SSF.format("yyyy-mm-dd",v):String(v||"—").slice(0,10);
-function render(stats,rec,matched,acct){
+// "check" = account number found on the prelist but no Cur Bal / Agreed Pmt next to it.
+const agreedCell=x=>x&&x.agreed!=null?money(x.agreed):`<span class="warn">— check</span>`;
+function render(stats,rec,matched,acct,unmatched,missing){
   const s=stats,g=k=>s[k]??"—";
-  let h=`<h1>TRUCK A: MY DAY</h1><div class="tiny">Built from your CEP prelist · ${new Date().toLocaleDateString()}</div>
+  let h=`<h1>TRUCK A: MY DAY</h1><div class="tiny">Built from your CEP prelist · ${new Date().toLocaleDateString()}</div>`;
+  if(missing.length)h+=`<div class="alert"><b class="warn">Unresolved report problem: account matching may be incomplete.</b><ul>${missing.map(m=>`<li>${esc(m)}</li>`).join("")}</ul></div>`;
+  h+=`
   <h2>Route Snapshot</h2><div class="cards">
   <div class="card"><b>STOPS / CUSTOMERS</b>${g("Stops")} / ${g("Customers")}</div>
   <div class="card"><b>ACTIVE RA / EC</b>${g("Active RA")} / ${g("Active EC")}</div>
@@ -132,34 +138,29 @@ function render(stats,rec,matched,acct){
       gr[sh].forEach(x=>h+=`<div class="row"><div class="${/NOT IDENTIFIED/.test(x.customer)?"warn":""}">${esc(x.customer)}</div><div>${esc(x.detail)}</div></div>`)}
   }
   if(matched.length){
-    h+=`<h2>Monday EC Account Watch</h2><div class="tiny">Matched by account number. PPD is a separate source status, not automatically delinquent.</div><div class="tw"><table><tr><th>Customer / Employer<th>Account<th>Source / Status<th>Balance<th>O2B<th>MM<th>Agreed Pmt<th>Col MTD<th>Last Pay</tr>`;
+    h+=`<h2>EC Account Watch</h2><div class="tiny">Matched by account number. PPD is a separate source status, not automatically delinquent.</div><div class="tw"><table><tr><th>Customer / Employer<th>Account<th>Source / Status<th>Balance<th>O2B<th>MM<th>Agreed Pmt<th>Col MTD<th>Last Pay</tr>`;
     matched.forEach(r=>{let st=String(r.Aging||"—"),cl;
       if(r._sheet==="PPD"){cl="ppd";st="PPD • VERIFY"}else if(!["CUR","—",""].includes(st)){cl="ver";st+=" • VERIFY"}else{cl="cur";st="CURRENT • VERIFY"}
-      h+=`<tr class="${cl}"><td>${esc(r.Name||"Name unavailable")}<br>${esc(r["Employer Name"]||"")}<td>${r._account}<td>${r._sheet}${acct[r._account]?.type?" · "+acct[r._account].type:""}<br>${esc(st)}<td>${money(r.Balance)}<td>${money(r["Open to Buy"])}<td>${money(r.MM)}<td>${money(acct[r._account]?.agreed)}<td>${money(r["COL MTD"])}<td>${esc(fmt(r["Last Pay Dt Format"]||r["Last Pay Dt"]))}</tr>`});
-    h+=`</table></div><div class="tiny">MM = Monthly Minimum. O2B = available credit. Blank Weekly Agreed = not confidently found. Confirm in live CEP.</div>`;
+      h+=`<tr class="${cl}"><td>${esc(r.Name||"Name unavailable")}<br>${esc(r["Employer Name"]||"")}<td>${r._account}<td>${r._sheet}${acct[r._account]?.type?" · "+acct[r._account].type:""}<br>${esc(st)}<td>${money(r.Balance)}<td>${money(r["Open to Buy"])}<td>${money(r.MM)}<td>${agreedCell(acct[r._account])}<td>${money(r["COL MTD"])}<td>${esc(fmt(r["Last Pay Dt Format"]||r["Last Pay Dt"]))}</tr>`});
+    h+=`</table></div><div class="tiny">MM = Monthly Minimum. O2B = available credit. "check" = account number found on the prelist but no Cur Bal / Agreed Pmt. Confirm in live CEP.</div>`;
+  }
+  if(unmatched.length){
+    h+=`<h2>Route EC/SUB Accounts Not on Unresolved Report (${unmatched.length})</h2><div class="tiny">On today's prelist but not found in the List or PPD sheets. Verify live CEP.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Account<th>Type<th>Agreed Pmt</tr>`;
+    unmatched.forEach(a=>{const x=acct[a];
+      h+=`<tr><td class="${x.cust?"":"warn"}">${esc(x.cust||"CUSTOMER NOT IDENTIFIED — REVIEW")}<td>${esc(x.shop||"—")}<td>${a}<td>${esc(x.type)}<td>${agreedCell(x)}</tr>`});
+    h+=`</table></div><div class="tiny">"check" = account number found on the prelist but no Cur Bal / Agreed Pmt.</div>`;
   }
   $("out").innerHTML=h;
 }
 $("pr").onclick=()=>print();
-if(FIREBASE_CONFIG){
-  firebase.initializeApp(FIREBASE_CONFIG);const auth=firebase.auth();
-  $("app").hidden=true;$("gate").hidden=false;$("signout").hidden=false;
-  $("signin").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$("gmsg").textContent=e.message);
-  $("signout").onclick=()=>auth.signOut();
-  auth.onAuthStateChanged(u=>{
-    const ok=!!u&&ALLOWED_EMAILS.map(e=>e.toLowerCase()).includes((u.email||"").toLowerCase());
-    if(u&&!ok){$("gmsg").textContent=u.email+" is not authorized.";auth.signOut();return}
-    $("app").hidden=!ok;$("gate").hidden=ok;$("out").innerHTML=ok?$("out").innerHTML:"";
-  });
-}
 $("go").onclick=async()=>{
   const p=$("pre").files[0],u=$("unr").files[0];
   if(!p||!u){$("msg").textContent="Choose both files first.";return}
   try{$("msg").textContent="Reading files…";
-    const pages=await pdfPages(p),un=await loadUnresolved(u),{stats,rec,acct}=extract(pages);
-    const keys=Object.keys(acct).sort(),matched=keys.filter(a=>un[a]).map(a=>un[a]);
-    render(stats,rec,matched,acct);
-    $("msg").textContent=`Done: ${pages.length} pages, ${keys.length} EC/SUB accounts on route, ${matched.length} matched to the unresolved report.`;
+    const pages=await pdfPages(p),{data:un,missing}=await loadUnresolved(u),{stats,rec,acct}=extract(pages);
+    const keys=Object.keys(acct).sort(),matched=keys.filter(a=>un[a]).map(a=>un[a]),unmatched=keys.filter(a=>!un[a]);
+    render(stats,rec,matched,acct,unmatched,missing);
+    $("msg").textContent=`Done: ${pages.length} pages, ${keys.length} EC/SUB accounts on route, ${matched.length} matched to the unresolved report, ${unmatched.length} not matched.`+(missing.length?" Unresolved report problem: see warning below.":"");
   }catch(e){$("msg").textContent="Error: "+e.message}
 };
 </script></body></html>
