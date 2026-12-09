@@ -1,0 +1,7 @@
+{
+  "_note": "FAKE unresolved report with problems: List is missing the COL MTD column and there is no PPD sheet.",
+  "List": [
+    ["Account", "Name", "Aging", "Balance", "Open to Buy", "MM", "Last Pay Dt Format"],
+    ["012345678", "JOHN TESTER", "30", 1250.00, 0, 40.00, "2026-11-03"]
+  ]
+}

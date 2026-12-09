@@ -1,0 +1,12 @@
+{
+  "_note": "FAKE unresolved report rows for tests. Mirrors the List and PPD sheets that loadUnresolved() reads. Account 12345678 is stored without its leading zero on purpose (Excel number) and must match prelist account 012345678.",
+  "List": [
+    ["Account", "Name", "Employer Name", "Aging", "Balance", "Open to Buy", "MM", "COL MTD", "Last Pay Dt Format"],
+    [12345678, "JOHN TESTER", "FAKE SHOP ONE", "30", 1250.00, 0, 40.00, 20.00, "2026-11-03"],
+    ["111222333", "NOT ON ROUTE", "OTHER SHOP", "CUR", 300.00, 200, 15.00, 15.00, "2026-11-25"]
+  ],
+  "PPD": [
+    ["Account", "Name", "Employer Name", "Aging", "Balance", "Open to Buy", "MM", "COL MTD", "Last Pay Dt Format"],
+    ["987654321", "BOB EXAMPLE", "FAKE SHOP TWO", "CUR", 500.00, 75, 25.00, 0, "2026-10-10"]
+  ]
+}
