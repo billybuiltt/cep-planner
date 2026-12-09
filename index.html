@@ -3,7 +3,7 @@
 <!-- CSP: the page may load only the two pinned cdnjs scripts and may not send data anywhere.
      The sha256 values are hashes of the inline style and script blocks below: if you edit either block,
      recompute its hash or the browser will block it (the page stops working rather than becoming unsafe). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-uZUbM3AJxtP+osKh13TbC1eerUAWYcbDRSlRq1GqSQY='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-+NWiCvfF6gl7dDBoAdiidKx+PXnbBAjSXjragmntKaQ='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snap-on CEP – Daily Prelist Planner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
@@ -79,17 +79,37 @@ const CUSTL=/^(.+?)\s+(\d{3}-\d{3}-\d{4})\s+O2B:/;
 // Collect (CTW) = Agreed + Arrears, capped at the balance; checked against a real prelist.
 const RAROW=/^RA\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\/(\d*)(?:\s+(-?[\d,]+\.\d{2})\/\S*)?\s*$/;
 const num=s=>parseFloat(String(s).replace(/,/g,""));
+// Payment history lines: "RA History 38.38: 11/30 0.00: 11/23 ...", also "RA2 History", "EC ...", "SUB ...".
+// Long lines wrap AROUND the label (pieces above and below it), so loose "amount: MM/DD" pieces are gathered too.
+const HLABEL=/^(RA History|RA2 History|EC|SUB)(?![-\w])\s*(.*)$/,HTOK=/^(-?[\d,]+\.\d{2}:|\d\d\/\d\d)$/;
+const isHFrag=l=>l.split(/\s+/).every(t=>HTOK.test(t));
+const hEntries=t=>[...t.matchAll(/(-?[\d,]+\.\d{2}):\s*(\d\d)\/(\d\d)/g)].map(m=>({amt:num(m[1]),mm:+m[2],dd:+m[3]}));
+// Summary of one history line. Dates have no year: a month after the printed month is taken as last year.
+// INFERRED: non-zero entries fall on real pay days (10th/25th, Fridays), so they read as payment dates; not confirmed.
+function histSum(e,printedMonth){
+  if(!e||!e.length)return null;
+  const key=x=>(x.mm>printedMonth+1?x.mm-12:x.mm)*100+x.dd,paid=e.filter(x=>x.amt>0),neg=e.filter(x=>x.amt<0);
+  const last=paid.reduce((a,b)=>!a||key(b)>key(a)?b:a,null),ks=e.map(key);
+  const d=x=>String(x.mm).padStart(2,"0")+"/"+String(x.dd).padStart(2,"0"),lo=e.find(x=>key(x)===Math.min(...ks)),hi=e.find(x=>key(x)===Math.max(...ks));
+  return{n:paid.length,total:+paid.reduce((t,x)=>t+x.amt,0).toFixed(2),last:last?{date:d(last),amt:last.amt}:null,
+    neg:neg.map(x=>({date:d(x),amt:x.amt})),from:d(lo),to:d(hi)};
+}
 function extract(pages){
   const stats={},sum=pages[0]||"";
   for(const k in PAT){const m=sum.match(PAT[k]);if(m)stats[k]=m[1]}
   const rec={};SECTIONS.forEach(s=>rec[s]=[]);const seen=new Set(),acct={},ra=[];
-  let shop="SHOP NOT IDENTIFIED — REVIEW",cust="",last=null,cur=null,orph=[];
-  const commit=()=>{if(cur&&cur.acct)acct[pad9(cur.acct)]={type:cur.type,bal:cur.bal,agreed:cur.agreed,pair:cur.pair??null,cust:cur.cust,shop:cur.shop};cur=null};
+  let shop="SHOP NOT IDENTIFIED — REVIEW",cust="",last=null,cur=null,orph=[],hist={},hTxt={},hOpen=null,hPend=[];
+  const pm0=(pages[0]||"").match(/Printed:\s*\w+,\s*(\w+)/),MONTHS="JanFebMarAprMayJunJulAugSepOctNovDec",pMonth=pm0?MONTHS.indexOf(pm0[1].slice(0,3))/3+1||12:12;
+  const commit=()=>{if(cur&&cur.acct)acct[pad9(cur.acct)]={type:cur.type,bal:cur.bal,agreed:cur.agreed,pair:cur.pair??null,cust:cur.cust,shop:cur.shop,hist:histSum(cur.h[cur.type],pMonth)};cur=null};
   pages.slice(1).forEach((text,pi)=>{
     text.split("\n").map(norm).filter(Boolean).forEach(line=>{
       let m;
-      if(/Fax\/Other/.test(line)){m=line.match(CUSTL);shop=m?m[1]:line.split(/\s+\d{3}-/)[0];cust="(shop account)";last=null;orph=[];commit();return}
-      if((m=line.match(CUSTL))){cust=m[1];last=null;orph=[];commit();return}
+      if(/Fax\/Other/.test(line)){m=line.match(CUSTL);shop=m?m[1]:line.split(/\s+\d{3}-/)[0];cust="(shop account)";last=null;orph=[];commit();hist={};hTxt={};hOpen=null;hPend=[];return}
+      if((m=line.match(CUSTL))){cust=m[1];last=null;orph=[];commit();hist={};hTxt={};hOpen=null;hPend=[];return}
+      if(!cur&&isHFrag(line)){if(hOpen){hTxt[hOpen]+=" "+line;hist[hOpen]=hEntries(hTxt[hOpen])}else hPend.push(line);return}
+      if(!cur&&(m=line.match(HLABEL))&&(!m[2]||/^-?[\d,]+\.\d{2}:|^\d\d\/\d\d/.test(m[2]))){
+        const t=m[1].replace(" History","");hTxt[t]=hPend.join(" ")+" "+m[2];hist[t]=hEntries(hTxt[t]);hPend=[];hOpen=t;return}
+      hOpen=null;hPend=[];
       if((m=line.match(/^(On Order|Needs|Quotes)$/))){
         const p=orph.join(", ");orph=[];const c=cust||"CUSTOMER NOT IDENTIFIED — REVIEW",r={shop,customer:c,detail:p,page:pi+2,sec:m[1]};
         rec[m[1]].push(r);last=r;return}
@@ -106,10 +126,10 @@ function extract(pages){
       last=null;
       if((m=line.match(RAROW))){commit();orph=[];const full=m[5]!=null;
         ra.push({shop,cust:cust||"CUSTOMER NOT IDENTIFIED — REVIEW",bal:num(m[1]),agreed:num(m[2]),
-          arrears:full?num(m[3]):null,wm:full&&m[4]!==""?+m[4]:null,collect:num(full?m[5]:m[3]),page:pi+2});return}
+          arrears:full?num(m[3]):null,wm:full&&m[4]!==""?+m[4]:null,collect:num(full?m[5]:m[3]),page:pi+2,hist:histSum(hist.RA,pMonth)});return}
       if(LABEL.test(line))orph=[];
       else if(!cur&&!DT&&line.endsWith(",")&&!PH.test(line)){orph.push(line.replace(/,$/,""));return}
-      if((m=line.match(/^(EC|SUB)-/))){commit();cur={type:m[1],acct:null,bal:null,agreed:null,ttl:4,cust,shop};line=line.replace(/^(EC|SUB)-\s*/,"");if(!line)return}
+      if((m=line.match(/^(EC|SUB)-/))){commit();cur={type:m[1],acct:null,bal:null,agreed:null,ttl:4,cust,shop,h:hist};line=line.replace(/^(EC|SUB)-\s*/,"");if(!line)return}
       if(cur){
         // EC/SUB block: account number, "<Cur Bal> <Agreed Pmt>" and the "x/y" pair can come in any row order,
         // and the pair can wrap (e.g. "-477.13/-" ... "428.96"), so take each piece wherever it appears.
@@ -131,6 +151,11 @@ const agreedCell=x=>x&&x.agreed!=null?money(x.agreed):`<span class="warn">— ch
 const m2=n=>n==null||isNaN(n)?"—":money(n);
 // "x/y" pair printed on EC/SUB rows; shown exactly as printed until its meaning is confirmed.
 const pairCell=x=>x&&x.pair?esc(x.pair):"—";
+// Payment history cell (INFERRED from prelist history lines).
+const histCell=h=>{if(!h)return"—";
+  let t=h.n?`Last ${h.last.date} ${money(h.last.amt)} · ${h.n} pmt${h.n>1?"s":""} ${money(h.total)}`:`<span class="red">None ${h.from}–${h.to}</span>`;
+  h.neg.forEach(x=>t+=` · <span class="warn">neg. entry ${x.date} ${money(x.amt)}</span>`);return t};
+const HIST_NOTE="Payments seen = prelist history lines (about 5 weeks). Dates read as payment dates: inferred, not confirmed. No payment type, no failed card runs.";
 function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
   const s=stats,g=k=>s[k]??"—";
   const col=ra.filter(r=>r.collect>0&&r.bal>0).sort((a,b)=>b.collect-a.collect),colSum=col.reduce((t,r)=>t+r.collect,0);
@@ -148,10 +173,10 @@ function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
   <h2>Today's Execution Order</h2><ol><li><b>Account follow-up</b> — verify current CEP status before discussing amounts.</li><li><b>Close the loop</b> — confirm ready, backordered, warranty and repair items first.</li><li><b>Work Needs</b> — confirm exact tool, urgency and budget; no pressure.</li><li><b>Follow up Quotes</b> — confirm customer, amount and status before treating as active.</li></ol>
   <div class="tiny">Itemized on this route: Needs ${rec["Needs"].length} · On Order ${rec["On Order"].length} · Quotes ${rec["Quotes"].length}. Report totals above can cover more than the lines below (Quotes especially). Not guaranteed sales — verify live CEP.</div>`;
   if(col.length){
-    const behind=col.filter(r=>r.arrears>0).length;
-    h+=`<h2 class="red">Collect Today — RA (${col.length})</h2><div class="tiny">${behind} behind (arrears over $0). Collect = Agreed Pmt + Arrears, capped at the balance, as printed on the prelist. Highest first.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Balance<th>Agreed<th>Arrears<th>Collect</tr>`;
-    col.forEach(r=>h+=`<tr class="${r.arrears>0?"col":""}"><td class="${/NOT IDENTIFIED/.test(r.cust)?"warn":""}">${esc(r.cust)}<td>${esc(r.shop)}<td>${m2(r.bal)}<td>${m2(r.agreed)}<td class="${r.arrears>0?"red":""}">${m2(r.arrears)}<td class="red">${money(r.collect)}</tr>`);
-    h+=`</table></div><div class="tiny">RA only. EC/SUB amounts are in the EC tables below. Confirm in live CEP before collecting.</div>`;
+    const behind=col.filter(r=>r.arrears>0).length,none=col.filter(r=>r.hist&&!r.hist.n).length;
+    h+=`<h2 class="red">Collect Today — RA (${col.length})</h2><div class="tiny">${behind} behind (arrears over $0)${none?` · <span class="red">${none} with no payment seen</span>`:""}. Collect = Agreed Pmt + Arrears, capped at the balance, as printed on the prelist. Highest first.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Balance<th>Agreed<th>Arrears<th>Collect<th>Payments seen (inferred)</tr>`;
+    col.forEach(r=>h+=`<tr class="${r.arrears>0?"col":""}"><td class="${/NOT IDENTIFIED/.test(r.cust)?"warn":""}">${esc(r.cust)}<td>${esc(r.shop)}<td>${m2(r.bal)}<td>${m2(r.agreed)}<td class="${r.arrears>0?"red":""}">${m2(r.arrears)}<td class="red">${money(r.collect)}<td>${histCell(r.hist)}</tr>`);
+    h+=`</table></div><div class="tiny">RA only. EC/SUB amounts are in the EC tables below. ${HIST_NOTE} Confirm in live CEP before collecting.</div>`;
   }
   for(const sec of SECTIONS){
     const e=rec[sec];if(!e.length)continue;
@@ -160,17 +185,17 @@ function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
       gr[sh].forEach(x=>h+=`<div class="row"><div class="${/NOT IDENTIFIED/.test(x.customer)?"warn":""}">${esc(x.customer)}</div><div>${esc(x.detail)}</div></div>`)}
   }
   if(matched.length){
-    h+=`<h2>EC Account Watch</h2><div class="tiny">Matched by account number. PPD is a separate source status, not automatically delinquent.</div><div class="tw"><table><tr><th>Customer / Employer<th>Account<th>Source / Status<th>Balance<th>O2B<th>MM<th>Agreed Pmt<th>Prelist x/y<th>Col MTD<th>Last Pay</tr>`;
+    h+=`<h2>EC Account Watch</h2><div class="tiny">Matched by account number. PPD is a separate source status, not automatically delinquent.</div><div class="tw"><table><tr><th>Customer / Employer<th>Account<th>Source / Status<th>Balance<th>O2B<th>MM<th>Agreed Pmt<th>Prelist x/y<th>Col MTD<th>Last Pay<th>EC pmts seen (inferred)</tr>`;
     matched.forEach(r=>{let st=String(r.Aging||"—"),cl;
       if(r._sheet==="PPD"){cl="ppd";st="PPD • VERIFY"}else if(!["CUR","—",""].includes(st)){cl="ver";st+=" • VERIFY"}else{cl="cur";st="CURRENT • VERIFY"}
-      h+=`<tr class="${cl}"><td>${esc(r.Name||"Name unavailable")}<br>${esc(r["Employer Name"]||"")}<td>${r._account}<td>${r._sheet}${acct[r._account]?.type?" · "+acct[r._account].type:""}<br>${esc(st)}<td>${money(r.Balance)}<td>${money(r["Open to Buy"])}<td>${money(r.MM)}<td>${agreedCell(acct[r._account])}<td>${pairCell(acct[r._account])}<td>${money(r["COL MTD"])}<td>${esc(fmt(r["Last Pay Dt Format"]||r["Last Pay Dt"]))}</tr>`});
-    h+=`</table></div><div class="tiny">MM = Monthly Minimum. O2B = available credit. "check" = account number found on the prelist but no Cur Bal / Agreed Pmt. Confirm in live CEP.</div>`;
+      h+=`<tr class="${cl}"><td>${esc(r.Name||"Name unavailable")}<br>${esc(r["Employer Name"]||"")}<td>${r._account}<td>${r._sheet}${acct[r._account]?.type?" · "+acct[r._account].type:""}<br>${esc(st)}<td>${money(r.Balance)}<td>${money(r["Open to Buy"])}<td>${money(r.MM)}<td>${agreedCell(acct[r._account])}<td>${pairCell(acct[r._account])}<td>${money(r["COL MTD"])}<td>${esc(fmt(r["Last Pay Dt Format"]||r["Last Pay Dt"]))}<td>${histCell(acct[r._account]?.hist)}</tr>`});
+    h+=`</table></div><div class="tiny">MM = Monthly Minimum. O2B = available credit. "check" = account number found on the prelist but no Cur Bal / Agreed Pmt. Confirm in live CEP. ${HIST_NOTE}</div>`;
   }
   if(unmatched.length){
-    h+=`<h2>Route EC/SUB Accounts Not on Unresolved Report (${unmatched.length})</h2><div class="tiny">On today's prelist but not found in the List or PPD sheets. Verify live CEP.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Account<th>Type<th>Agreed Pmt<th>Prelist x/y</tr>`;
+    h+=`<h2>Route EC/SUB Accounts Not on Unresolved Report (${unmatched.length})</h2><div class="tiny">On today's prelist but not found in the List or PPD sheets. Verify live CEP.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Account<th>Type<th>Agreed Pmt<th>Prelist x/y<th>Pmts seen (inferred)</tr>`;
     unmatched.forEach(a=>{const x=acct[a];
-      h+=`<tr><td class="${x.cust?"":"warn"}">${esc(x.cust||"CUSTOMER NOT IDENTIFIED — REVIEW")}<td>${esc(x.shop||"—")}<td>${a}<td>${esc(x.type)}<td>${agreedCell(x)}<td>${pairCell(x)}</tr>`});
-    h+=`</table></div><div class="tiny">"check" = account number found on the prelist but no Cur Bal / Agreed Pmt.</div>`;
+      h+=`<tr><td class="${x.cust?"":"warn"}">${esc(x.cust||"CUSTOMER NOT IDENTIFIED — REVIEW")}<td>${esc(x.shop||"—")}<td>${a}<td>${esc(x.type)}<td>${agreedCell(x)}<td>${pairCell(x)}<td>${histCell(x.hist)}</tr>`});
+    h+=`</table></div><div class="tiny">"check" = account number found on the prelist but no Cur Bal / Agreed Pmt. ${HIST_NOTE}</div>`;
   }
   $("out").innerHTML=h;
 }

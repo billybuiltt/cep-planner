@@ -82,7 +82,7 @@ eq("On Order (incl. shop-level order)", pick(rec["On Order"]), [
 eq("Quotes", pick(rec["Quotes"]), [["FAKE SHOP ONE", "JANE SAMPLE", "10/05/26: 4,200.00"]]);
 
 console.log("extract(): EC/SUB accounts");
-eq("accounts (number below amounts; SUB with $0 balance; wrapped x/y pair)", JSON.parse(JSON.stringify(acct)), {
+eq("accounts (number below amounts; SUB with $0 balance; wrapped x/y pair)", JSON.parse(JSON.stringify(acct, (k, v) => (k === "hist" ? undefined : v))), {
   "012345678": { type: "EC", bal: "1,250.00", agreed: "40.00", pair: "31.16/9.40", cust: "JOHN TESTER", shop: "FAKE SHOP ONE" },
   "987654321": { type: "SUB", bal: "0.00", agreed: "101.97", pair: "0.00/85.58", cust: "BOB EXAMPLE", shop: "FAKE SHOP TWO" },
   "555666777": { type: "EC", bal: "3,593.51", agreed: "28.93", pair: "-477.13/-428.96", cust: "MARY PLACEHOLDER", shop: "FAKE SHOP TWO" },
@@ -102,6 +102,23 @@ eq("collect = agreed + arrears, capped at balance (every full row)",
   ra.filter((r) => r.arrears != null).every((r) => Math.abs(Math.min(r.agreed + r.arrears, r.bal) - r.collect) < 0.005), true);
 const col = ra.filter((r) => r.collect > 0 && r.bal > 0);
 eq("collect-today list: count and total", [col.length, +col.reduce((t, r) => t + r.collect, 0).toFixed(2)], [3, 707.12]);
+
+console.log("extract(): payment history (inferred)");
+const H = (r) => r.hist && [r.hist.n, r.hist.total, r.hist.last && r.hist.last.date, r.hist.neg.length];
+eq("RA history per customer", ra.map((r) => [r.cust, H(r)]), [
+  ["(shop account)", [0, 0, null, 0]],
+  ["JOHN TESTER", [2, 200, "11/25", 0]],
+  ["JANE SAMPLE", [5, 235, "11/25", 0]],
+  ["(shop account)", [0, 0, null, 0]],
+  ["BOB EXAMPLE", [0, 0, null, 0]],
+  ["MARY PLACEHOLDER", [0, 0, null, 0]],
+  ["PAUL CREDIT", [0, 0, null, 1]],
+]);
+eq("history wrapped around its label keeps every entry (Jane)", ra[2].hist.from + "–" + ra[2].hist.to, "11/02–11/30");
+eq("negative entry kept (Paul)", ra[6].hist.neg, [{ date: "11/30", amt: -31.24 }]);
+eq("EC/SUB history", ["012345678", "987654321", "555666777"].map((k) => H(acct[k])), [
+  [2, 130, "11/25", 0], [5, 125, "12/04", 0], [0, 0, null, 0],
+]);
 
 console.log("loadUnresolved(): good report");
 const good = await app.loadUnresolved(fakeFile("unresolved-sample.json"));
