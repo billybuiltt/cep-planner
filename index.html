@@ -3,7 +3,7 @@
 <!-- CSP: the page may load only the two pinned cdnjs scripts and may not send data anywhere.
      The sha256 values are hashes of the inline style and script blocks below: if you edit either block,
      recompute its hash or the browser will block it (the page stops working rather than becoming unsafe). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-+NWiCvfF6gl7dDBoAdiidKx+PXnbBAjSXjragmntKaQ='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-BkOx1rsc3Zy+G0iye8MQyj2/SnocRv5vlHKuwQWTgfo='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snap-on CEP – Daily Prelist Planner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
@@ -84,23 +84,52 @@ const num=s=>parseFloat(String(s).replace(/,/g,""));
 const HLABEL=/^(RA History|RA2 History|EC|SUB)(?![-\w])\s*(.*)$/,HTOK=/^(-?[\d,]+\.\d{2}:|\d\d\/\d\d)$/;
 const isHFrag=l=>l.split(/\s+/).every(t=>HTOK.test(t));
 const hEntries=t=>[...t.matchAll(/(-?[\d,]+\.\d{2}):\s*(\d\d)\/(\d\d)/g)].map(m=>({amt:num(m[1]),mm:+m[2],dd:+m[3]}));
-// Summary of one history line. Dates have no year: a month after the printed month is taken as last year.
-// INFERRED: non-zero entries fall on real pay days (10th/25th, Fridays), so they read as payment dates; not confirmed.
-function histSum(e,printedMonth){
+// ROUTE SETUP: edit for your own route. Shop name match -> truck day and the usual pay pattern for that shop.
+// Used only when a customer's own history is too thin to tell; the brief then marks the pattern "assumed".
+const SHOPS=[
+  [/BMW/i,"Mon","10/25"],[/AUDI/i,"Mon","10/25"],[/\bVW\b|VOLKSWAGEN/i,"Mon","10/25"],[/PORSCHE/i,"Mon","10/25"],
+  [/SUBARU/i,"Mon","10/25"],[/LAND ROVER/i,"Mon","10/25"],[/MASERATI/i,"Mon","10/25"],[/TOYOTA/i,"Fri","10/25"],
+];
+const shopInfo=name=>{const r=SHOPS.find(([re])=>re.test(name||""));return r?{day:r[1],pays:r[2]}:null};
+const PAYS={"10/25":"10th/25th",weekly:"Weekly",fri:"Fridays"};
+// Summary of one history line + pay pattern. ALL INFERRED from the prelist history (about 5 weeks):
+// non-zero entries fall on real pay days (10th/25th, Fridays), so their dates are read as payment dates.
+// Dates have no year: a month after the printed month is taken as last year.
+function histSum(e,pDate,shop,behind){
   if(!e||!e.length)return null;
-  const key=x=>(x.mm>printedMonth+1?x.mm-12:x.mm)*100+x.dd,paid=e.filter(x=>x.amt>0),neg=e.filter(x=>x.amt<0);
-  const last=paid.reduce((a,b)=>!a||key(b)>key(a)?b:a,null),ks=e.map(key);
-  const d=x=>String(x.mm).padStart(2,"0")+"/"+String(x.dd).padStart(2,"0"),lo=e.find(x=>key(x)===Math.min(...ks)),hi=e.find(x=>key(x)===Math.max(...ks));
+  const Y=pDate.getFullYear(),PM=pDate.getMonth()+1,day=x=>new Date(x.mm>PM+1?Y-1:Y,x.mm-1,x.dd),DAY=864e5;
+  const d=x=>String(x.mm).padStart(2,"0")+"/"+String(x.dd).padStart(2,"0");
+  const all=e.map(x=>({...x,t:day(x)})).sort((a,b)=>a.t-b.t),paid=all.filter(x=>x.amt>0),neg=all.filter(x=>x.amt<0);
+  const last=paid[paid.length-1]||null;
+  const days=[];paid.forEach(x=>{const p=days[days.length-1];if(p&&+p.t===+x.t)p.amt+=x.amt;else days.push({...x})}); // same-day payments count once
+  const r3=days.slice(-3);
+  const near1025=x=>(x.dd>=8&&x.dd<=12)||(x.dd>=23&&x.dd<=27),weekly=r3.length>=3&&r3.slice(1).every((x,i)=>{const g=(x.t-r3[i].t)/DAY;return g>=5&&g<=9});
+  // Pay pattern from the last 2-3 payments; fall back to the shop's usual pattern.
+  let pays=null,assumed=false;
+  if(r3.length>=2&&r3.every(near1025))pays="10/25";
+  else if(weekly&&r3.filter(x=>x.t.getDay()===5).length>=2)pays="fri";
+  else if(weekly)pays="weekly";
+  else{const si=shopInfo(shop);if(si){pays=si.pays;assumed=true}}
+  // Missed the most recent pay date? Only when CEP itself shows the account behind (RA arrears over $0).
+  // Never for EC/SUB: some customers pay Snap-on direct, which this history doesn't show.
+  let missed=null;
+  if(behind&&pays){
+    let due;
+    if(pays==="10/25"){const c=[10,25].map(n=>new Date(Y,PM-1,n)).concat([25].map(n=>new Date(Y,PM-2,n))).filter(x=>x<=pDate).sort((a,b)=>b-a);due=c[0]}
+    else if(pays==="fri"){due=new Date(pDate);while(due.getDay()!==5)due=new Date(due-DAY)}
+    else due=new Date(pDate-7*DAY);
+    if(due&&!(last&&last.t>=new Date(due-3*DAY)))missed=String(due.getMonth()+1).padStart(2,"0")+"/"+String(due.getDate()).padStart(2,"0");
+  }
   return{n:paid.length,total:+paid.reduce((t,x)=>t+x.amt,0).toFixed(2),last:last?{date:d(last),amt:last.amt}:null,
-    neg:neg.map(x=>({date:d(x),amt:x.amt})),from:d(lo),to:d(hi)};
+    neg:neg.map(x=>({date:d(x),amt:x.amt})),from:d(all[0]),to:d(all[all.length-1]),pays,assumed,missed};
 }
 function extract(pages){
   const stats={},sum=pages[0]||"";
   for(const k in PAT){const m=sum.match(PAT[k]);if(m)stats[k]=m[1]}
   const rec={};SECTIONS.forEach(s=>rec[s]=[]);const seen=new Set(),acct={},ra=[];
   let shop="SHOP NOT IDENTIFIED — REVIEW",cust="",last=null,cur=null,orph=[],hist={},hTxt={},hOpen=null,hPend=[];
-  const pm0=(pages[0]||"").match(/Printed:\s*\w+,\s*(\w+)/),MONTHS="JanFebMarAprMayJunJulAugSepOctNovDec",pMonth=pm0?MONTHS.indexOf(pm0[1].slice(0,3))/3+1||12:12;
-  const commit=()=>{if(cur&&cur.acct)acct[pad9(cur.acct)]={type:cur.type,bal:cur.bal,agreed:cur.agreed,pair:cur.pair??null,cust:cur.cust,shop:cur.shop,hist:histSum(cur.h[cur.type],pMonth)};cur=null};
+  const pm0=(pages[0]||"").match(/Printed:\s*\w+,\s*(\w+ \d{1,2}, \d{4})/),pDate=pm0&&!isNaN(new Date(pm0[1]))?new Date(pm0[1]):new Date(new Date().toDateString());
+  const commit=()=>{if(cur&&cur.acct)acct[pad9(cur.acct)]={type:cur.type,bal:cur.bal,agreed:cur.agreed,pair:cur.pair??null,cust:cur.cust,shop:cur.shop,hist:histSum(cur.h[cur.type],pDate,cur.shop,false)};cur=null};
   pages.slice(1).forEach((text,pi)=>{
     text.split("\n").map(norm).filter(Boolean).forEach(line=>{
       let m;
@@ -126,7 +155,7 @@ function extract(pages){
       last=null;
       if((m=line.match(RAROW))){commit();orph=[];const full=m[5]!=null;
         ra.push({shop,cust:cust||"CUSTOMER NOT IDENTIFIED — REVIEW",bal:num(m[1]),agreed:num(m[2]),
-          arrears:full?num(m[3]):null,wm:full&&m[4]!==""?+m[4]:null,collect:num(full?m[5]:m[3]),page:pi+2,hist:histSum(hist.RA,pMonth)});return}
+          arrears:full?num(m[3]):null,wm:full&&m[4]!==""?+m[4]:null,collect:num(full?m[5]:m[3]),page:pi+2,hist:histSum(hist.RA,pDate,shop,full&&num(m[3])>0)});return}
       if(LABEL.test(line))orph=[];
       else if(!cur&&!DT&&line.endsWith(",")&&!PH.test(line)){orph.push(line.replace(/,$/,""));return}
       if((m=line.match(/^(EC|SUB)-/))){commit();cur={type:m[1],acct:null,bal:null,agreed:null,ttl:4,cust,shop,h:hist};line=line.replace(/^(EC|SUB)-\s*/,"");if(!line)return}
@@ -143,7 +172,7 @@ function extract(pages){
     });
   });
   commit(); // keep an EC/SUB row that sits at the very end of the report
-  return{stats,rec,acct,ra};
+  return{stats,rec,acct,ra,printed:pDate};
 }
 const fmt=v=>typeof v==="number"&&v>20000?XLSX.SSF.format("yyyy-mm-dd",v):String(v||"—").slice(0,10);
 // "check" = account number found on the prelist but no Cur Bal / Agreed Pmt next to it.
@@ -152,10 +181,12 @@ const m2=n=>n==null||isNaN(n)?"—":money(n);
 // "x/y" pair printed on EC/SUB rows; shown exactly as printed until its meaning is confirmed.
 const pairCell=x=>x&&x.pair?esc(x.pair):"—";
 // Payment history cell (INFERRED from prelist history lines).
+const paysCell=h=>!h||!h.pays?"—":PAYS[h.pays]+(h.assumed?"*":"");
 const histCell=h=>{if(!h)return"—";
-  let t=h.n?`Last ${h.last.date} ${money(h.last.amt)} · ${h.n} pmt${h.n>1?"s":""} ${money(h.total)}`:`<span class="red">None ${h.from}–${h.to}</span>`;
+  let t=h.missed?`<span class="red">${h.pays==="weekly"?"No pmt last week":"MISSED "+h.missed}</span> · `:"";
+  t+=h.n?`${h.last.date} ${money(h.last.amt)} · ${h.n} pmt${h.n>1?"s":""} ${money(h.total)}`:`<span class="red">None ${h.from}–${h.to}</span>`;
   h.neg.forEach(x=>t+=` · <span class="warn">neg. entry ${x.date} ${money(x.amt)}</span>`);return t};
-const HIST_NOTE="Payments seen = prelist history lines (about 5 weeks). Dates read as payment dates: inferred, not confirmed. No payment type, no failed card runs.";
+const HIST_NOTE="Payments seen and Pays = read from the prelist history lines (about 5 weeks); inferred, not confirmed. * = history too thin, using the shop's usual pattern. MISSED shows only when CEP has RA arrears and no payment near the last pay date. No payment type, no failed card runs.";
 function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
   const s=stats,g=k=>s[k]??"—";
   const col=ra.filter(r=>r.collect>0&&r.bal>0).sort((a,b)=>b.collect-a.collect),colSum=col.reduce((t,r)=>t+r.collect,0);
@@ -173,9 +204,9 @@ function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
   <h2>Today's Execution Order</h2><ol><li><b>Account follow-up</b> — verify current CEP status before discussing amounts.</li><li><b>Close the loop</b> — confirm ready, backordered, warranty and repair items first.</li><li><b>Work Needs</b> — confirm exact tool, urgency and budget; no pressure.</li><li><b>Follow up Quotes</b> — confirm customer, amount and status before treating as active.</li></ol>
   <div class="tiny">Itemized on this route: Needs ${rec["Needs"].length} · On Order ${rec["On Order"].length} · Quotes ${rec["Quotes"].length}. Report totals above can cover more than the lines below (Quotes especially). Not guaranteed sales — verify live CEP.</div>`;
   if(col.length){
-    const behind=col.filter(r=>r.arrears>0).length,none=col.filter(r=>r.hist&&!r.hist.n).length;
-    h+=`<h2 class="red">Collect Today — RA (${col.length})</h2><div class="tiny">${behind} behind (arrears over $0)${none?` · <span class="red">${none} with no payment seen</span>`:""}. Collect = Agreed Pmt + Arrears, capped at the balance, as printed on the prelist. Highest first.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Balance<th>Agreed<th>Arrears<th>Collect<th>Payments seen (inferred)</tr>`;
-    col.forEach(r=>h+=`<tr class="${r.arrears>0?"col":""}"><td class="${/NOT IDENTIFIED/.test(r.cust)?"warn":""}">${esc(r.cust)}<td>${esc(r.shop)}<td>${m2(r.bal)}<td>${m2(r.agreed)}<td class="${r.arrears>0?"red":""}">${m2(r.arrears)}<td class="red">${money(r.collect)}<td>${histCell(r.hist)}</tr>`);
+    const behind=col.filter(r=>r.arrears>0).length,none=col.filter(r=>r.hist&&!r.hist.n).length,miss=col.filter(r=>r.hist&&r.hist.missed).length;
+    h+=`<h2 class="red">Collect Today — RA (${col.length})</h2><div class="tiny">${behind} behind (arrears over $0)${miss?` · <span class="red">${miss} missed last pay date</span>`:""}${none?` · ${none} with no payment seen`:""}. Collect = Agreed Pmt + Arrears, capped at the balance, as printed on the prelist. Highest first.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Balance<th>Agreed<th>Arrears<th>Collect<th>Pays<th>Last pmt · seen in history</tr>`;
+    col.forEach(r=>h+=`<tr class="${r.arrears>0?"col":""}"><td class="${/NOT IDENTIFIED/.test(r.cust)?"warn":""}">${esc(r.cust)}<td>${esc(r.shop)}<td>${m2(r.bal)}<td>${m2(r.agreed)}<td class="${r.arrears>0?"red":""}">${m2(r.arrears)}<td class="red">${money(r.collect)}<td>${paysCell(r.hist)}<td>${histCell(r.hist)}</tr>`);
     h+=`</table></div><div class="tiny">RA only. EC/SUB amounts are in the EC tables below. ${HIST_NOTE} Confirm in live CEP before collecting.</div>`;
   }
   for(const sec of SECTIONS){
