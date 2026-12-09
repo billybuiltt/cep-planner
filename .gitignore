@@ -1,0 +1,8 @@
+# Real customer data never goes in this repo
+private/
+*.pdf
+*.xlsx
+*.xls
+*.csv
+!tests/fixtures/**
+.DS_Store

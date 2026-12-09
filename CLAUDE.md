@@ -1,0 +1,64 @@
+# CLAUDE.md — Snap-on CEP Planner
+
+Read this before any work in this repo. These rules come from the owner (Billy McKee, Billy Built Tools LLC, Snap-on franchise, North Tampa). They override your own defaults.
+
+## What this is
+A browser-only web app that turns the daily Snap-on CEP **prelist PDF** plus the weekly/monthly **unresolved-items Excel** into a short, printable daily brief styled **"TRUCK A: MY DAY"**. Users drop their files into the page; the app parses them in the browser and renders the brief (screen + print/PDF).
+
+Users: the owner first, then his team, then possibly other franchisees. **The app must work with no AI involved.** An agent may feed it files, but a person must be able to do everything by hand.
+
+## Repo layout
+- `index.html` — the whole app (HTML + CSS + JS in one file). Key functions: `pdfPages()` reads prelist text by row, `extract()` parses stops/customers/needs/on order/quotes/EC-SUB accounts, `loadUnresolved()` reads the `List` and `PPD` sheets of the unresolved Excel, `render()` builds the brief.
+- Keep it single-file until it gets hard to work in; splitting into `js/` and `css/` needs its own issue.
+- `tests/` — fixtures and test page (see issue #1).
+
+## Hard constraints
+- **Hosting: GitHub Pages, $0/month** (served from `main`). Static files only. No server, no Firebase, no Cloud Run, no Render, no paid APIs. The old Python desktop tool and Flask/Cloud Run versions are retired; don't bring them back.
+- **Customer data never enters the repo.** No real PDFs, Excel files, names, account numbers, balances or screenshots in commits, issues, PR text, test fixtures or logs. Real files go in `private/` (git-ignored). Tests use scrubbed or synthetic fixtures with fake names.
+- **All parsing happens client-side.** No uploading files anywhere. No analytics or third-party trackers.
+- **No Chrome Express Plus login in the app.** Chrome+ data comes in only as exported files the user drops in, the same way as the prelist.
+- Libraries load from cdnjs or jsdelivr with pinned versions (e.g. pdf.js, SheetJS). No build step unless one is agreed in an issue first.
+
+## Data rules
+- **Confirmed vs inferred vs unknown are always visibly different.** Examples: "Last payment 12/01 $40" (confirmed from source) vs "No payment seen in last 5 weeks (inferred from prelist history)" vs "Autopay: unknown". Never fill a missing field with a guess.
+- Separate shops/accounts stay separate. Never merge two customers because names look alike.
+- Unresolved-report items go into that day's plan for the matching customer.
+- Glossary: **RA** = revolving account, **EC** = extended credit, **O2B** = open to buy (available credit), **COL MTD** = collected month to date, **Arrears/WM** = the prelist arrears column.
+- Payment patterns to respect: many customers pay on the 10th and 25th; some weekly on truck day; some set to Friday. Autopay status, card-run dates and failed card runs exist **only in Chrome+ (Scheduled Payments tab)**, never in the prelist.
+- RA accounts have no printed account number in the prelist; match them carefully and flag uncertain matches.
+
+## Output: "TRUCK A: MY DAY"
+Compact and printable. Long or cluttered output is a bug.
+1. Header: route + date.
+2. Summary cards: collect today ($ and customer count), EC due, items to give/deliver, items to pitch, customers/stops.
+3. Banners only when a source file is missing (e.g. receiving, back order, future-dated orders).
+4. Numbered daily priorities.
+5. **COLLECT TODAY**: top collection accounts, promised payments due, arrangements needing follow-up.
+6. Stop-by-stop table: collect-from names + amounts, EC due, give count, pitch count.
+7. Per-stop detail, per customer: status badge (COLLECT $, ON AUTOPAY, NO BALANCE, AUTOPAY NOT WORKING), RA/EC balance, arrears, agreed payment, O2B, next card run, notes, GIVE / ON ORDER / PITCH items with price.
+8. EC page: current day only, with weekly agreed-payment column.
+9. Missed-payment alert on visit day: EC and RA balance, agreed payment, COL MTD, one-line summary of how they missed. Re-check missed payers 2 days before the visit and say whether they're caught up.
+10. Legend + footer "Internal — do not leave at a stop."
+
+**Remove empty sections entirely**; no "None" placeholders.
+
+Colors: **red** = payment due/collect · **orange** = important customer need · **green** = good sales prospect · **blue** = order/delivery.
+
+## How to work
+- One GitHub issue per change; one PR per issue; small diffs. The owner merges; never push to `main`.
+- Every parser change ships with a test against a scrubbed fixture in `tests/fixtures/`.
+- If a source column's meaning is unclear (e.g. whether a history date is payment date or posting week), say so in the PR and label the output as inferred; don't guess.
+- Before opening a PR: run the tests, open the page with the fixtures, check the printed brief fits and has no empty sections.
+- PR description: what changed, how it was tested, anything still unknown.
+
+## Build status (update as issues close)
+| Piece | Source | Status |
+|---|---|---|
+| Stops, customers, needs, on order, quotes | Prelist PDF | Built |
+| Items per customer | Prelist PDF | Built |
+| EC match, agreed payment, balance, O2B | Prelist + unresolved Excel | Built (EC/SUB only) |
+| Arrears / collect-from amounts | Prelist Arrears/WM column | Not built |
+| Recent payments (5 dated entries) | Prelist RA/EC history lines | Not built (5 weeks only, no type, date meaning unclear) |
+| Last payment date/amount | Unresolved Excel (Last Pay Dt, Last Pmt Amt) | Only for accounts on that report |
+| Autopay status, failed runs, next card date | Chrome+ export | Not built; export format unknown |
+| Items on hand, back orders, receiving | Chrome+ exports | Not built; export format unknown |
