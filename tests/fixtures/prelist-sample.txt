@@ -40,7 +40,9 @@ EC-
 ce 50 10th and 25th
 JANE SAMPLE 813-555-0112 O2B:
 Quotes 10/05/26: 4,200.00,
-RA History 0.00: 11/30 60.00: 11/25 0.00: 11/16 60.00: 11/10 0.00: 11/02
+0.00: 11/30 60.00: 11/25 50.00: 11/23 0.00: 11/23 0.00: 11/16 25.00:
+RA History 11/16 60.00: 11/10 0.00: 11/09 40.00:
+11/02
 RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
 Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
 RA 276.04 154.80 276.04/0 276.04/
@@ -78,7 +80,7 @@ EC- -477.13/-
 555666777 428.96
 no card on file
 PAUL CREDIT 727-555-0213 O2B:
-RA History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+RA History -31.24: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
 RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
 Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
 RA -31.24 0.00 -31.24/
