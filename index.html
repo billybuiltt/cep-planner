@@ -3,7 +3,7 @@
 <!-- CSP: the page may load only the two pinned cdnjs scripts and may not send data anywhere.
      The sha256 values are hashes of the inline style and script blocks below: if you edit either block,
      recompute its hash or the browser will block it (the page stops working rather than becoming unsafe). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-uWF6IWyuUfSnmQ6nzzlnDavD/+7JorSJww5vI3P7s3g='; style-src 'sha256-A5cgmlByzbUIIMVyUBk51RiQst6s0qIvUdUwnWwla84='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-Cg3ywEEO0T7aQLWHvXWB+06jkLJSGDyAL88IB4pjdKM='; style-src 'sha256-A5cgmlByzbUIIMVyUBk51RiQst6s0qIvUdUwnWwla84='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snap-on CEP – Daily Prelist Planner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
@@ -28,7 +28,7 @@ td,th{border:1px solid var(--line);padding:4px 6px}.ppd{background:#E2EEFA;color
 </style></head><body>
 <div id="app">
 <div class="noprint">
-<h1>TRUCK A: MY DAY</h1><div class="tiny">Daily Prelist &amp; Sales Planner · runs entirely in your browser — files are never uploaded</div>
+<h1>Route Brief</h1><div class="tiny">Daily Prelist &amp; Sales Planner · runs entirely in your browser — files are never uploaded</div>
 <div class="drop">Daily Prelist (PDF)<br><input type="file" id="pre" accept=".pdf"></div>
 <div class="drop">Weekly Unresolved (Excel)<br><input type="file" id="unr" accept=".xlsx,.xlsm"></div>
 <div class="drop">Sales Order Status (Excel, optional: ETAs for On Order items)<br><input type="file" id="ord" accept=".xlsx,.xlsm"></div>
@@ -214,6 +214,11 @@ function extract(pages){
     });
   });
   commit(); // keep an EC/SUB row that sits at the very end of the report
+  // Route day: every prelist page footer prints "<Weekday> DST: ____". In row order the weekday can sit
+  // on its own line next to "DST:", so look within 2 lines of it.
+  {const L=pages.join("\n").split("\n").map(norm),W=/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b(?:\s+DST:.*)?$/;
+   for(let i=0;i<L.length&&!rec.routeDay;i++)if(/\bDST:/.test(L[i]))for(let j=Math.max(0,i-2);j<=Math.min(L.length-1,i+2);j++){const w=L[j].match(W);if(w){rec.routeDay=w[1];break}}}
+  if(pm0)stats.printed=md(pDate);
   return{stats,rec,acct,ra,printed:pDate};
 }
 const fmt=v=>{if(typeof v==="number"&&v>20000)return XLSX.SSF.format("mm/dd",v);const m=String(v||"").match(/^\d{4}-(\d\d)-(\d\d)/);return m?m[1]+"/"+m[2]:String(v||"—").slice(0,10)};
@@ -234,7 +239,8 @@ const HIST_NOTE="Payments seen and Pays = read from the prelist history lines (a
 function render(stats,rec,matched,acct,unmatched,missing,ra=[],orders=null){
   const s=stats,g=k=>s[k]??"—";
   const col=ra.filter(r=>r.collect>0&&r.bal>0).sort((a,b)=>b.collect-a.collect),colSum=col.reduce((t,r)=>t+r.collect,0);
-  let h=`<h1>TRUCK A: MY DAY</h1><div class="tiny">Built from your CEP prelist · ${new Date().toLocaleDateString()}</div>`;
+  const rd=(rec.routeDay||""),pd=stats.printed;
+  let h=`<h1>Route Brief${rd?" – "+esc(rd):""}</h1><div class="tiny">Built from your CEP prelist${pd?" printed "+esc(pd):""} · built ${new Date().toLocaleDateString()}</div>`;
   if(missing.length)h+=`<div class="alert"><b class="warn">Unresolved report problem: account matching may be incomplete.</b><ul>${missing.map(m=>`<li>${esc(m)}</li>`).join("")}</ul></div>`;
   h+=`
   <h2>Route Snapshot</h2><div class="cards">

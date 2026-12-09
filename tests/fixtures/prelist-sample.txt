@@ -85,5 +85,6 @@ RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
 Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
 RA -31.24 0.00 -31.24/
 Authorized Snap-on Franchisee - Prelist Report
-Monday DST: _______
+DST: _______
+Monday
 OPEX: _______
