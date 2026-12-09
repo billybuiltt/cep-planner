@@ -1,0 +1,41 @@
+# FAKE prelist text for tests. All names, phones, accounts and amounts are invented.
+# Pages are separated by a line containing only "=== PAGE ===".
+# Page 1 is the route summary; later pages are stop detail.
+# Layout is modeled on the patterns extract() looks for, not copied from a real report.
+=== PAGE ===
+ROUTE PRELIST SUMMARY TRUCK A
+Number of Stops 3
+Number of Customers 6
+Number of Active RA 4
+Number of Active EC 3
+Total Needs 4
+Total Value of Needs 1,234.50
+Total On Order 2
+Total Value of On Order 389.99
+Total Quotes 3
+Total Value Quotes 4,500.00
+=== PAGE ===
+FAKE SHOP ONE 813-555-0100 O2B: 0.00 Fax/Other 813-555-0101
+JOHN TESTER 813-555-0111 O2B: 250.00
+Needs 1/2 DR IMPACT WRENCH CT9075,
+14.4V BATTERY CTB8185,
+On Order 3/8 RATCHET FR80
+EC- 012345678
+1,250.00 40.00
+RA History
+11/03/26: 20.00
+JANE SAMPLE 813-555-0112 O2B: 900.00
+TORQUE WRENCH QD3R250,
+Needs
+Quotes TOOLBOX KRL1022 4,200.00
+=== PAGE ===
+FAKE SHOP TWO 727-555-0200 O2B: 0.00 Fax/Other 727-555-0201
+BOB EXAMPLE 727-555-0211 O2B: 75.00
+SUB- 987654321 500.00 25.00
+Needs FLASHLIGHT ECLPF052
+Quotes SCANNER ZEEMS300
+MARY PLACEHOLDER 727-555-0212 O2B: 0.00
+EC- 555666777
+Needs history
+On Order PLIERS SET PL300K
+Quotes CREEPER JCW60
