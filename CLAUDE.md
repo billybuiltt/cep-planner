@@ -26,6 +26,11 @@ Users: the owner first, then his team, then possibly other franchisees. **The ap
 - Glossary: **RA** = revolving account, **EC** = extended credit, **O2B** = open to buy (available credit), **COL MTD** = collected month to date, **Arrears/WM** = the prelist arrears column.
 - Payment patterns to respect: many customers pay on the 10th and 25th; some weekly on truck day; some set to Friday. Autopay status, card-run dates and failed card runs exist **only in Chrome+ (Scheduled Payments tab)**, never in the prelist.
 - RA accounts have no printed account number in the prelist; match them carefully and flag uncertain matches.
+- **Agreed Pmt is a weekly amount, but it is not reliable for math**: it only changes when the owner approves a recalculation, which sometimes happens by mistake. Never compute "paid less than agreed" or expected totals from it. **CEP's Arrears is the only "behind" signal.**
+- **Collect** (prelist CTW) = Agreed Pmt + Arrears, capped at the balance. Verified on a real prelist.
+- Most customers pay on the 10th/25th; a few pay weekly (on truck day or Fridays). Shop truck days and usual pay pattern live in the `SHOPS` table in `index.html` (route setup; another franchisee edits it for their route).
+- EC/SUB payments made direct to Snap-on don't appear in prelist history, so never flag an EC/SUB account as missed from history alone.
+- Unknown prelist fields: **WM** (owner doesn't use it; parsed, not shown) and the EC/SUB **x/y** pair (shown as printed).
 
 ## Output: "TRUCK A: MY DAY"
 Compact and printable. Long or cluttered output is a bug.
@@ -57,8 +62,9 @@ Colors: **red** = payment due/collect · **orange** = important customer need ·
 | Stops, customers, needs, on order, quotes | Prelist PDF | Built |
 | Items per customer | Prelist PDF | Built |
 | EC match, agreed payment, balance, O2B | Prelist + unresolved Excel | Built (EC/SUB only) |
-| Arrears / collect-from amounts | Prelist Arrears/WM column | Not built |
-| Recent payments (5 dated entries) | Prelist RA/EC history lines | Not built (5 weeks only, no type, date meaning unclear) |
+| Arrears / collect-from amounts | Prelist RA row | Built (RA). EC x/y shown as printed, meaning unknown |
+| Recent payments | Prelist RA/RA2/EC/SUB history lines | Built, inferred (about 5 weeks, no payment type) |
+| Pay pattern + missed last pay date | Prelist history + `SHOPS` table | Built, inferred. MISSED only when RA arrears > 0 |
 | Last payment date/amount | Unresolved Excel (Last Pay Dt, Last Pmt Amt) | Only for accounts on that report |
 | Autopay status, failed runs, next card date | Chrome+ export | Not built; export format unknown |
 | Items on hand, back orders, receiving | Chrome+ exports | Not built; export format unknown |

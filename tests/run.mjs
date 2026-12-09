@@ -32,7 +32,7 @@ const ctx = vm.createContext({
   document: { getElementById: () => ({}) },
   console,
 });
-const app = vm.runInContext(appCode + "\n;({extract, loadUnresolved, pad9})", ctx);
+const app = vm.runInContext(appCode + "\n;({extract, loadUnresolved, pad9, histSum})", ctx);
 
 // ---- fixture helpers ----
 function prelistPages(file) {
@@ -119,6 +119,22 @@ eq("negative entry kept (Paul)", ra[6].hist.neg, [{ date: "11/30", amt: -31.24 }
 eq("EC/SUB history", ["012345678", "987654321", "555666777"].map((k) => H(acct[k])), [
   [2, 130, "11/25", 0], [5, 125, "12/04", 0], [0, 0, null, 0],
 ]);
+
+console.log("histSum(): pay pattern and missed pay date (inferred)");
+{
+  const E = (str) => str.trim().split(/\s+/).map((t) => { const [amt, md] = t.split("@"); const [mm, dd] = md.split("/"); return { amt: +amt, mm: +mm, dd: +dd }; });
+  const P = new Date(2026, 11, 5); // printed Sat Dec 05 2026
+  const hs = (e, shop, behind, p = P) => { const h = app.histSum(E(e), p, shop, behind); return [h.pays, h.assumed, h.missed]; };
+  eq("10th/25th from history", hs("100@11/25 0@11/16 100@11/10", "FAKE SHOP", false), ["10/25", false, null]);
+  eq("weekly, two payments on one day count once", hs("50@11/16 25@11/23 25@11/23 50@11/30", "FAKE SHOP", false), ["weekly", false, null]);
+  eq("Fridays", hs("75@11/20 75@11/27 75@12/04", "FAKE SHOP", false), ["fri", false, null]);
+  eq("thin history: shop default, behind, nothing near 11/25 -> MISSED", hs("0@11/30 0@11/23 0@11/16", "BMW OF TAMPA", true), ["10/25", true, "11/25"]);
+  eq("not behind in CEP -> never MISSED", hs("0@11/30 0@11/23", "BMW OF TAMPA", false), ["10/25", true, null]);
+  eq("paid a day early -> not missed", hs("40@11/24", "AUDI OF TAMPA", true), ["10/25", true, null]);
+  eq("shop not in route setup -> unknown", hs("0@11/30", "SOME OTHER SHOP", true), [null, false, null]);
+  eq("Friday shop default (Toyota)", hs("0@11/30", "TOYOTA OF TAMPA BAY", true), ["10/25", true, "11/25"]);
+  eq("year rollover (printed Jan 5, December entries)", hs("50@12/14 50@12/21 50@12/28", "FAKE SHOP", true, new Date(2027, 0, 5)), ["weekly", false, null]);
+}
 
 console.log("loadUnresolved(): good report");
 const good = await app.loadUnresolved(fakeFile("unresolved-sample.json"));
