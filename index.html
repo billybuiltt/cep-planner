@@ -3,7 +3,7 @@
 <!-- CSP: the page may load only the two pinned cdnjs scripts and may not send data anywhere.
      The sha256 values are hashes of the inline style and script blocks below: if you edit either block,
      recompute its hash or the browser will block it (the page stops working rather than becoming unsafe). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-UzqnvILa+ifB4g1vEwa5Wmkng2nm2kDkjflzKNOxu1M='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-uWF6IWyuUfSnmQ6nzzlnDavD/+7JorSJww5vI3P7s3g='; style-src 'sha256-A5cgmlByzbUIIMVyUBk51RiQst6s0qIvUdUwnWwla84='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snap-on CEP – Daily Prelist Planner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
@@ -23,7 +23,7 @@ button{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px
 .alert{border:2px solid #b45309;background:#FFF5CC;color:#1E2937;border-radius:8px;padding:8px 12px;margin:12px 0}.alert ul{margin:4px 0 0;padding-left:20px}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{background:var(--navy);color:var(--bg);text-align:left}
 td,th{border:1px solid var(--line);padding:4px 6px}.ppd{background:#E2EEFA;color:#1E2937}.ver{background:#FFF5CC;color:#1E2937}.cur{background:#E1F2E6;color:#1E2937}
-.red{color:#b91c1c;font-weight:700}.card.collect{border-left:5px solid #b91c1c}.col{background:#FDE8E8;color:#1E2937}
+.red{color:#b91c1c;font-weight:700}.blue{color:#1d4ed8;font-weight:700}.card.collect{border-left:5px solid #b91c1c}.col{background:#FDE8E8;color:#1E2937}
 @media print{.noprint{display:none}body{padding:0}}
 </style></head><body>
 <div id="app">
@@ -31,6 +31,7 @@ td,th{border:1px solid var(--line);padding:4px 6px}.ppd{background:#E2EEFA;color
 <h1>TRUCK A: MY DAY</h1><div class="tiny">Daily Prelist &amp; Sales Planner · runs entirely in your browser — files are never uploaded</div>
 <div class="drop">Daily Prelist (PDF)<br><input type="file" id="pre" accept=".pdf"></div>
 <div class="drop">Weekly Unresolved (Excel)<br><input type="file" id="unr" accept=".xlsx,.xlsm"></div>
+<div class="drop">Sales Order Status (Excel, optional: ETAs for On Order items)<br><input type="file" id="ord" accept=".xlsx,.xlsm"></div>
 <button id="go">Build Today's Review</button> <button id="pr">Print / Save PDF</button>
 <div id="msg" class="tiny"></div></div>
 <div id="out"></div>
@@ -38,6 +39,43 @@ td,th{border:1px solid var(--line);padding:4px 6px}.ppd{background:#E2EEFA;color
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const SECTIONS=["On Order","Needs","Quotes"];
+// ---- Sales Order Status report (optional): open Snap-on orders with planned delivery dates ----
+const xlDate=v=>{if(v===""||v==null)return null;if(typeof v==="number"){const u=new Date(Date.UTC(1899,11,30)+Math.round(v*864e5));return new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate())}
+  const d=new Date(v);return isNaN(d)?null:new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const md=d=>String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0");
+async function loadOrders(file){
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),lines=[];let found=0;
+  for(const sh of wb.SheetNames){
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:""}),hi=rows.findIndex(r=>r.map(norm).includes("Item")&&r.map(norm).includes("Planned Dlv Date"));
+    if(hi<0)continue;found++;const hd=rows[hi].map(norm),c=k=>hd.indexOf(k);
+    rows.slice(hi+1).forEach(r=>{const item=norm(r[c("Item")]).toUpperCase(),dlv=xlDate(r[c("Planned Dlv Date")]);
+      if(item&&dlv)lines.push({item,dlv,qty:+r[c("Qty")]||1,note:norm(r[c("LineText")]),order:norm(r[c("Order")]),sheet:sh})});
+  }
+  const fm=String(file.name||"").match(/(\d{4})-(\d{2})-(\d{2})/);
+  return{lines,ref:fm?new Date(+fm[1],+fm[2]-1,+fm[3]):null,problem:found?null:"No sheet with Item and Planned Dlv Date columns found"};
+}
+// Does an order note (e.g. "MON. SHOP FRANKLIN", "mon. shop. fred") name this customer? First name + nicknames only.
+const NOTE_SKIP=new Set("MON MONDAY TUE TUES TUESDAY WED WEDNESDAY THU THUR THURS THURSDAY FRI FRIDAY SAT SUN BMW VW AUDI PORSCHE LR TS FK CK HOLD WEEK INVOICE ORDER".split(" "));
+const nameKeys=c=>{const k=[(String(c).split(/\s+/)[0]||"")];(String(c).match(/["(]([^")]+)[")]/g)||[]).forEach(n=>k.push(n.slice(1,-1)));
+  return k.map(x=>x.toUpperCase().replace(/[^A-Z]/g,"")).filter(x=>x.length>=2)};
+const noteNames=(note,keys)=>String(note).toUpperCase().split(/[^A-Z]+/).some(w=>w.length>=2&&!NOTE_SKIP.has(w)&&
+  keys.some(k=>k===w||(w.length>=3&&k.startsWith(w))||(k.length>=3&&w.startsWith(k))));
+// Attach an ETA to every On Order item. "named" = the order note names this customer; "part" = open order(s) for the
+// same part whose note doesn't name them (could be someone else's or truck stock); null = not on the order report.
+function matchOrders(onOrder,lines,ref){
+  const wk=new Date(ref.getTime()+7*864e5);
+  onOrder.forEach(x=>{const keys=nameKeys(x.customer);
+    x.items=x.detail.split(/,\s*/).map(s=>s.trim()).filter(Boolean).map(label=>{
+      const code=label.replace(/\s*\(\d+\)$/,"").toUpperCase(),cands=lines.filter(l=>l.item===code).sort((a,b)=>a.dlv-b.dlv);
+      const named=cands.filter(l=>noteNames(l.note,keys)),use=named.length?named:cands;
+      if(!use.length)return{label,eta:null};
+      const d=use[0].dlv;return{label,eta:{date:md(d),status:d<ref?"past":d<=wk?"week":"later",tag:named.length?"named":"part",n:use.length}};
+    });
+  });
+}
+const etaBadge=e=>{if(!e)return"";
+  const t=e.status==="past"?`<span class="warn">PAST DUE ${e.date}</span>`:`<span class="blue">${e.status==="week"?"due":"ETA"} ${e.date}</span>`;
+  return" "+t+(e.tag==="part"?"†":"")+(e.n>1?` <span class="tiny">(${e.n} open)</span>`:"")};
 const norm=s=>String(s??"").replace(/\s+/g," ").trim();
 const money=v=>{const n=parseFloat(String(v).replace(/,/g,""));return isNaN(n)?"—":(n<0?"-$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -193,7 +231,7 @@ const histCell=h=>{if(!h)return"—";
   t+=h.n?`${h.last.date} ${money(h.last.amt)} · ${h.n} pmt${h.n>1?"s":""} ${money(h.total)}`:`<span class="red">None ${h.from}–${h.to}</span>`;
   h.neg.forEach(x=>t+=` · <span class="warn">neg. entry ${x.date} ${money(x.amt)}</span>`);return t};
 const HIST_NOTE="Payments seen and Pays = read from the prelist history lines (about 5 weeks); inferred, not confirmed. * = history too thin, using the shop's usual pattern. MISSED shows only when CEP has RA arrears and no payment near the last pay date. No payment type, no failed card runs.";
-function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
+function render(stats,rec,matched,acct,unmatched,missing,ra=[],orders=null){
   const s=stats,g=k=>s[k]??"—";
   const col=ra.filter(r=>r.collect>0&&r.bal>0).sort((a,b)=>b.collect-a.collect),colSum=col.reduce((t,r)=>t+r.collect,0);
   let h=`<h1>TRUCK A: MY DAY</h1><div class="tiny">Built from your CEP prelist · ${new Date().toLocaleDateString()}</div>`;
@@ -218,8 +256,14 @@ function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
   for(const sec of SECTIONS){
     const e=rec[sec];if(!e.length)continue;
     h+=`<h2>${sec} (${e.length})</h2>`;const gr={};e.forEach(x=>(gr[x.shop]??=[]).push(x));
+    if(sec==="On Order"){
+      if(!orders)h+=`<div class="alert">Sales Order Status report not loaded: no ETAs for On Order items.</div>`;
+      else{const it=e.flatMap(x=>x.items||[]),c=s=>it.filter(i=>i.eta&&i.eta.status===s).length,none=it.filter(i=>!i.eta).length;
+        h+=`<div class="tiny">${c("past")?`<span class="warn">${c("past")} past due</span> · `:""}${c("week")?`<span class="blue">${c("week")} due this week</span> · `:""}${c("later")} later · ${none} with no date = not on the order report (may already be on the truck). Dates = Snap-on planned delivery${orders.ref?" as of "+md(orders.ref):""}. † = open order for this part, but its note doesn't name this customer.</div>`;
+        if(orders.problem)h+=`<div class="alert"><b class="warn">Order report problem:</b> ${esc(orders.problem)}</div>`}
+    }
     for(const sh in gr){h+=`<div class="shop">${esc(sh)}</div>`;
-      gr[sh].forEach(x=>h+=`<div class="row"><div class="${/NOT IDENTIFIED/.test(x.customer)?"warn":""}">${esc(x.customer)}</div><div>${esc(x.detail)}</div></div>`)}
+      gr[sh].forEach(x=>h+=`<div class="row"><div class="${/NOT IDENTIFIED/.test(x.customer)?"warn":""}">${esc(x.customer)}</div><div>${x.items?x.items.map(i=>esc(i.label)+etaBadge(i.eta)).join("<br>"):esc(x.detail)}</div></div>`)}
   }
   if(matched.length){
     h+=`<h2>EC Account Watch</h2><div class="tiny">Matched by account number. PPD is a separate source status, not automatically delinquent.</div><div class="tw"><table><tr><th>Customer / Employer<th>Account<th>Source / Status<th>Balance<th>O2B<th>MM<th>Agreed Pmt<th>Prelist x<th>Col MTD<th>Last Pay (confirmed)</tr>`;
@@ -238,12 +282,13 @@ function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
 }
 $("pr").onclick=()=>print();
 $("go").onclick=async()=>{
-  const p=$("pre").files[0],u=$("unr").files[0];
+  const p=$("pre").files[0],u=$("unr").files[0],o=$("ord").files[0];
   if(!p||!u){$("msg").textContent="Choose both files first.";return}
   try{$("msg").textContent="Reading files…";
-    const pages=await pdfPages(p),{data:un,missing}=await loadUnresolved(u),{stats,rec,acct,ra}=extract(pages);
+    const pages=await pdfPages(p),{data:un,missing}=await loadUnresolved(u),{stats,rec,acct,ra,printed}=extract(pages);
+    const orders=o?await loadOrders(o):null;if(orders)matchOrders(rec["On Order"],orders.lines,orders.ref||printed);
     const keys=Object.keys(acct).sort(),matched=keys.filter(a=>un[a]).map(a=>un[a]),unmatched=keys.filter(a=>!un[a]);
-    render(stats,rec,matched,acct,unmatched,missing,ra);
+    render(stats,rec,matched,acct,unmatched,missing,ra,orders);
     $("msg").textContent=`Done: ${pages.length} pages, ${keys.length} EC/SUB accounts on route, ${matched.length} matched to the unresolved report, ${unmatched.length} not matched.`+(missing.length?" Unresolved report problem: see warning below.":"");
   }catch(e){$("msg").textContent="Error: "+e.message}
 };

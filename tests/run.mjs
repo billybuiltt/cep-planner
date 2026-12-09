@@ -32,14 +32,14 @@ const ctx = vm.createContext({
   document: { getElementById: () => ({}) },
   console,
 });
-const app = vm.runInContext(appCode + "\n;({extract, loadUnresolved, pad9, histSum})", ctx);
+const app = vm.runInContext(appCode + "\n;({extract, loadUnresolved, pad9, histSum, loadOrders, matchOrders, nameKeys, noteNames})", ctx);
 
 // ---- fixture helpers ----
 function prelistPages(file) {
   const lines = readFileSync(fx(file), "utf8").split("\n").filter((l) => !l.startsWith("#"));
   return lines.join("\n").split(/^=== PAGE ===$/m).slice(1).map((p) => p.trim());
 }
-const fakeFile = (file) => ({ arrayBuffer: async () => readFileSync(fx(file)) });
+const fakeFile = (file, name = file) => ({ name, arrayBuffer: async () => readFileSync(fx(file)) });
 
 // ---- tiny assert kit ----
 let pass = 0, fail = 0;
@@ -155,6 +155,26 @@ eq("problems reported", bad.missing, [
   'Sheet "List" is missing column: COL MTD',
   'Sheet "PPD" not found',
 ]);
+
+console.log("Sales Order Status: ETAs for On Order items");
+{
+  const orders = await app.loadOrders(fakeFile("orders-sample.json", "2026-12-07_1016-100000001-Sales_Order_Status_Report_1.xlsx"));
+  eq("reads every sheet with Item + Planned Dlv Date", [orders.lines.length, orders.problem], [4, null]);
+  eq("report date from the file name", orders.ref.toDateString(), "Mon Dec 07 2026");
+  const { rec: r2 } = app.extract(prelistPages("prelist-sample.txt"));
+  app.matchOrders(r2["On Order"], orders.lines, orders.ref);
+  const E = (x) => x.items.map((i) => [i.label, i.eta && [i.eta.status, i.eta.date, i.eta.tag, i.eta.n]]);
+  eq("shop item with no open order -> no date", E(r2["On Order"][0]), [["FAKEPART1", null]]);
+  eq("note names the customer, due within a week", E(r2["On Order"][1]), [["3/8 RATCHET FR80", ["week", "12/10", "named", 1]]]);
+  eq("customer's own order wins over another open order for the same part", E(r2["On Order"][2]), [["PLIERS SET PL300K", ["past", "11/30", "named", 1]]]);
+  const lone = [{ customer: "PAT NOBODY", detail: "FLASHLIGHT ECLPF052, NOPART1," }];
+  app.matchOrders(lone, orders.lines, orders.ref);
+  eq("only an untagged order for the part -> shown as 'part' (†), later", E(lone[0]), [["FLASHLIGHT ECLPF052", ["later", "01/05", "part", 1]], ["NOPART1", null]]);
+  eq("nicknames in quotes/parentheses count", app.nameKeys('Bartholomew "BJ" Fakename (Bart)'), ["BARTHOLOMEW", "BJ", "BART"]);
+  eq("short form of a first name matches (FRED = Frederick)", app.noteNames("mon. shop. fred", app.nameKeys("Frederick Fakename")), true);
+  eq("someone else's note doesn't match", app.noteNames("MONDAY GUSTAVO / TS", app.nameKeys("Herbert Fakename")), false);
+  eq("day/shop words never count as names", app.noteNames("MON. BMW", app.nameKeys("Monica Fake")), false);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
