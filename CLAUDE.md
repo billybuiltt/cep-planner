@@ -33,6 +33,8 @@ Users: the owner first, then his team, then possibly other franchisees. **The ap
 - EC/SUB **x/y** pair on the prelist: **y = COL MTD** (matched the unresolved report on all 25 accounts checked). **x is unknown** (by header position possibly the amount due this week; not confirmed) and is shown as printed.
 - Unknown prelist field: **WM** (owner doesn't use it; parsed, not shown).
 - Unresolved Excel layout: `List` has MM, `Last Pay Dt Format`, `Last Pmt Amt` (no Open to Buy); `PPD` has `Last Pay Dt`, `Last Pay Amt`, Open to Buy (no MM). Required columns: Account, Aging, Balance, COL MTD, and a last-pay date. Its last pay includes payments made direct to Snap-on, so it is the **confirmed** last payment for EC accounts.
+- **Sales Order Status report** (optional third upload, Excel): open Snap-on orders, one tab per delivery window (past due/this week, 2-4, 5-8, 9-12, 13+ weeks), columns incl. Item, Qty, Planned Dlv Date, LineText. The owner's LineText usually names the customer by first name, short form or nickname plus day/shop; `ts`/`TS` = truck stock. A prelist On Order item gets the ETA of the order whose note names that customer, else of any open order for that part (marked †), else no date. The report date comes from the file name (`YYYY-MM-DD_...`). Past planned date = PAST DUE (orange; red is reserved for money).
+- **Never put real customer names anywhere in the repo, including code comments, test examples and PR text.** The repo is public. Use invented names (Fakename etc.) when an example needs a name.
 
 ## Output: "TRUCK A: MY DAY"
 Compact and printable. Long or cluttered output is a bug.
@@ -69,4 +71,5 @@ Colors: **red** = payment due/collect · **orange** = important customer need ·
 | Pay pattern + missed last pay date | Prelist history + `SHOPS` table | Built, inferred. MISSED only when RA arrears > 0 |
 | Last payment date/amount | Unresolved Excel (List/PPD) | Built, confirmed (EC/SUB accounts on that report) |
 | Autopay status, failed runs, next card date | Chrome+ export | Not built; export format unknown |
-| Items on hand, back orders, receiving | Chrome+ exports | Not built; export format unknown |
+| On Order ETAs / back orders | Sales Order Status report | Built (optional upload) |
+| Items on hand, receiving | Chrome+ exports | Not built; export format unknown |
