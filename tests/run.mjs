@@ -51,38 +51,57 @@ function eq(name, got, want) {
 const pick = (rows) => rows.map((r) => [r.shop, r.customer, r.detail]);
 
 // ---- tests ----
+console.log("index.html: security hashes");
+{
+  const { createHash } = await import("node:crypto");
+  const h = (t) => "sha256-" + createHash("sha256").update(t).digest("base64");
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  eq("script hash in CSP matches inline script (run tests/tools/update_csp_hashes.py index.html write)", html.includes(`'${h(m[1])}'`), true);
+  eq("style hash in CSP matches inline style", html.includes(`'${h(style)}'`), true);
+}
+
 console.log("extract(): route summary");
-const { stats, rec, acct } = app.extract(prelistPages("prelist-sample.txt"));
+const { stats, rec, acct, ra } = app.extract(prelistPages("prelist-sample.txt"));
 eq("summary stats", JSON.parse(JSON.stringify(stats)), {
-  Stops: "3", Customers: "6", "Active RA": "4", "Active EC": "3",
-  "Needs count": "4", "Needs value": "1,234.50",
-  "On Order count": "2", "On Order value": "389.99",
-  "Quotes count": "3", "Quotes value": "4,500.00",
+  Stops: "2", Customers: "6", "Active RA": "4", "Active EC": "2",
+  "Needs count": "2", "Needs value": "1,234.50",
+  "On Order count": "3", "On Order value": "389.99",
+  "Quotes count": "1", "Quotes value": "4,200.00",
 });
 
 console.log("extract(): items per customer");
-eq("Needs", pick(rec["Needs"]), [
-  ["FAKE SHOP ONE", "JOHN TESTER", "1/2 DR IMPACT WRENCH CT9075, 14.4V BATTERY CTB8185"],
-  ["FAKE SHOP ONE", "JANE SAMPLE", "TORQUE WRENCH QD3R250"],
+eq("Needs (incl. item list wrapped onto a second line)", pick(rec["Needs"]), [
+  ["FAKE SHOP ONE", "JOHN TESTER", "1/2 DR IMPACT WRENCH CT9075, 14.4V BATTERY CTB8185, QUICK DRIVER QD4"],
   ["FAKE SHOP TWO", "BOB EXAMPLE", "FLASHLIGHT ECLPF052"],
 ]);
-eq("On Order", pick(rec["On Order"]), [
+eq("On Order (incl. shop-level order)", pick(rec["On Order"]), [
+  ["FAKE SHOP ONE", "(shop account)", "FAKEPART1"],
   ["FAKE SHOP ONE", "JOHN TESTER", "3/8 RATCHET FR80"],
   ["FAKE SHOP TWO", "MARY PLACEHOLDER", "PLIERS SET PL300K"],
 ]);
-eq("Quotes", pick(rec["Quotes"]), [
-  ["FAKE SHOP ONE", "JANE SAMPLE", "TOOLBOX KRL1022 4,200.00"],
-  ["FAKE SHOP TWO", "BOB EXAMPLE", "SCANNER ZEEMS300"],
-  ["FAKE SHOP TWO", "MARY PLACEHOLDER", "CREEPER JCW60"],
-]);
-eq("'Needs history' header line is not an item", rec["Needs"].some((r) => /history/i.test(r.detail)), false);
+eq("Quotes", pick(rec["Quotes"]), [["FAKE SHOP ONE", "JANE SAMPLE", "10/05/26: 4,200.00"]]);
 
 console.log("extract(): EC/SUB accounts");
-eq("accounts", JSON.parse(JSON.stringify(acct)), {
-  "012345678": { type: "EC", bal: "1,250.00", agreed: "40.00", cust: "JOHN TESTER", shop: "FAKE SHOP ONE" },
-  "987654321": { type: "SUB", bal: "500.00", agreed: "25.00", cust: "BOB EXAMPLE", shop: "FAKE SHOP TWO" },
-  "555666777": { type: "EC", bal: null, agreed: null, cust: "MARY PLACEHOLDER", shop: "FAKE SHOP TWO" },
+eq("accounts (number below amounts; SUB with $0 balance; wrapped x/y pair)", JSON.parse(JSON.stringify(acct)), {
+  "012345678": { type: "EC", bal: "1,250.00", agreed: "40.00", pair: "31.16/9.40", cust: "JOHN TESTER", shop: "FAKE SHOP ONE" },
+  "987654321": { type: "SUB", bal: "0.00", agreed: "101.97", pair: "0.00/85.58", cust: "BOB EXAMPLE", shop: "FAKE SHOP TWO" },
+  "555666777": { type: "EC", bal: "3,593.51", agreed: "28.93", pair: "-477.13/-428.96", cust: "MARY PLACEHOLDER", shop: "FAKE SHOP TWO" },
 });
+
+console.log("extract(): RA rows / collect today");
+eq("RA rows", JSON.parse(JSON.stringify(ra)).map((r) => [r.cust, r.bal, r.agreed, r.arrears, r.wm, r.collect]), [
+  ["(shop account)", 0, 0, null, null, 0],
+  ["JOHN TESTER", 824.66, 100, 300, 0, 400],
+  ["JANE SAMPLE", 276.04, 154.8, 276.04, 0, 276.04],
+  ["(shop account)", 0, 0, null, null, 0],
+  ["BOB EXAMPLE", 77.67, 15.54, 15.54, 1, 31.08],
+  ["MARY PLACEHOLDER", 463.08, 0, 0, 0, 0],
+  ["PAUL CREDIT", -31.24, 0, null, null, -31.24],
+]);
+eq("collect = agreed + arrears, capped at balance (every full row)",
+  ra.filter((r) => r.arrears != null).every((r) => Math.abs(Math.min(r.agreed + r.arrears, r.bal) - r.collect) < 0.005), true);
+const col = ra.filter((r) => r.collect > 0 && r.bal > 0);
+eq("collect-today list: count and total", [col.length, +col.reduce((t, r) => t + r.collect, 0).toFixed(2)], [3, 707.12]);
 
 console.log("loadUnresolved(): good report");
 const good = await app.loadUnresolved(fakeFile("unresolved-sample.json"));

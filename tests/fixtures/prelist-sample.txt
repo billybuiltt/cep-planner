@@ -1,41 +1,87 @@
-# FAKE prelist text for tests. All names, phones, accounts and amounts are invented.
-# Pages are separated by a line containing only "=== PAGE ===".
-# Page 1 is the route summary; later pages are stop detail.
-# Layout is modeled on the patterns extract() looks for, not copied from a real report.
+# FAKE prelist text for tests. All names, phones, addresses, accounts and amounts are invented.
+# Pages are separated by a line containing only "=== PAGE ===". Page 1 is the route summary.
+# Layout copies a real CEP prelist row for row, in the order the app's PDF reader sees it
+# (rows top to bottom; an EC/SUB account number prints BELOW its amounts; long EC amounts can wrap).
 === PAGE ===
-ROUTE PRELIST SUMMARY TRUCK A
-Number of Stops 3
+Report Data Last Updated: 01/01/0001 12:00:00 AM Printed: Saturday, December 05, 2026 Page 1 of 3
+Call Day Account Analysis
+Number of Stops 2
 Number of Customers 6
 Number of Active RA 4
-Number of Active EC 3
-Total Needs 4
-Total Value of Needs 1,234.50
-Total On Order 2
-Total Value of On Order 389.99
-Total Quotes 3
-Total Value Quotes 4,500.00
+Number of Active EC 2
+Number of Active SUB 1
+Total Needs 2 Total Value of Needs 1,234.50
+Total On Order 3 Total Value of On Order 389.99
+Total Quotes 1 Total Value Quotes 4,200.00
+Authorized Snap-on Franchisee - Prelist Report
+Monday DST: _______
+OPEX: _______
 === PAGE ===
-FAKE SHOP ONE 813-555-0100 O2B: 0.00 Fax/Other 813-555-0101
-JOHN TESTER 813-555-0111 O2B: 250.00
-Needs 1/2 DR IMPACT WRENCH CT9075,
-14.4V BATTERY CTB8185,
-On Order 3/8 RATCHET FR80
-EC- 012345678
-1,250.00 40.00
-RA History
-11/03/26: 20.00
-JANE SAMPLE 813-555-0112 O2B: 900.00
-TORQUE WRENCH QD3R250,
-Needs
-Quotes TOOLBOX KRL1022 4,200.00
+Report Data Last Updated: 01/01/0001 12:00:00 AM Printed: Saturday, December 05, 2026 Page 2 of 3
+FAKE SHOP ONE 813-555-0100 O2B: Fax/Other: - -
+100 FAKE ST, TAMPA, FL, 33600
+On Order FAKEPART1,
+RA History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
+RA 0.00 0.00 0.00/
+JOHN TESTER 813-555-0111 O2B: 5,000.00
+On Order 3/8 RATCHET FR80,
+Needs 1/2 DR IMPACT WRENCH CT9075, 14.4V BATTERY CTB8185,
+QUICK DRIVER QD4,
+RA History 0.00: 11/30 100.00: 11/25 0.00: 11/16 100.00: 11/10 0.00: 11/02
+RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+EC 0.00: 11/30 65.00: 11/25 0.00: 11/16 65.00: 11/10 0.00: 11/02
+Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
+RA 824.66 100.00 300.00/0 400.00/
+EC-
+1,250.00 40.00 31.16/9.40
+012345678
+ce 50 10th and 25th
+JANE SAMPLE 813-555-0112 O2B:
+Quotes 10/05/26: 4,200.00,
+RA History 0.00: 11/30 60.00: 11/25 0.00: 11/16 60.00: 11/10 0.00: 11/02
+RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
+RA 276.04 154.80 276.04/0 276.04/
+pays fridays
+Authorized Snap-on Franchisee - Prelist Report
+Monday DST: _______
+OPEX: _______
 === PAGE ===
-FAKE SHOP TWO 727-555-0200 O2B: 0.00 Fax/Other 727-555-0201
-BOB EXAMPLE 727-555-0211 O2B: 75.00
-SUB- 987654321 500.00 25.00
-Needs FLASHLIGHT ECLPF052
-Quotes SCANNER ZEEMS300
-MARY PLACEHOLDER 727-555-0212 O2B: 0.00
-EC- 555666777
-Needs history
-On Order PLIERS SET PL300K
-Quotes CREEPER JCW60
+Report Data Last Updated: 01/01/0001 12:00:00 AM Printed: Saturday, December 05, 2026 Page 3 of 3
+FAKE SHOP TWO 727-555-0200 O2B: Fax/Other: - -
+200 FAKE AVE, TAMPA, FL, 33600
+RA History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
+RA 0.00 0.00 0.00/
+BOB EXAMPLE 727-555-0211 O2B:
+Needs FLASHLIGHT ECLPF052,
+RA History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+SUB 25.00: 12/04 25.00: 11/27 25.00: 11/20 25.00: 11/13 25.00: 11/06
+Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
+RA 77.67 15.54 15.54/1 31.08/
+SUB-
+0.00 101.97 0.00/85.58
+987654321
+MARY PLACEHOLDER 727-555-0212 O2B:
+On Order PLIERS SET PL300K,
+RA History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+EC 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
+RA 463.08 0.00 0.00/0 0.00/
+EC- -477.13/-
+3,593.51 28.93
+555666777 428.96
+no card on file
+PAUL CREDIT 727-555-0213 O2B:
+RA History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+RA2 History 0.00: 11/30 0.00: 11/23 0.00: 11/16 0.00: 11/09 0.00: 11/02
+Accounts Cur Bal Agreed Pmt Arrears/WM CTW/CTM Pmt Type Amt Collected
+RA -31.24 0.00 -31.24/
+Authorized Snap-on Franchisee - Prelist Report
+Monday DST: _______
+OPEX: _______
