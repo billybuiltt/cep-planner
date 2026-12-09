@@ -1,12 +1,12 @@
 {
-  "_note": "FAKE unresolved report rows for tests. Mirrors the List and PPD sheets that loadUnresolved() reads. Account 12345678 is stored without its leading zero on purpose (Excel number) and must match prelist account 012345678.",
+  "_note": "FAKE unresolved report rows for tests. Column layout copies the real report: List has MM, 'Last Pay Dt Format', 'Last Pmt Amt' and no Open to Buy; PPD has 'Last Pay Dt', 'Last Pay Amt', Open to Buy and no MM. Account 12345678 is stored without its leading zero on purpose (Excel number) and must match prelist account 012345678. COL MTD matches the second number of each account's prelist x/y pair, as on the real reports.",
   "List": [
-    ["Account", "Name", "Employer Name", "Aging", "Balance", "Open to Buy", "MM", "COL MTD", "Last Pay Dt Format"],
-    [12345678, "JOHN TESTER", "FAKE SHOP ONE", "30", 1250.00, 0, 40.00, 20.00, "2026-11-03"],
-    ["111222333", "NOT ON ROUTE", "OTHER SHOP", "CUR", 300.00, 200, 15.00, 15.00, "2026-11-25"]
+    ["Name", "Account", "Employer Name", "Balance", "Promo ID", "COL MTD", "MM", "Aging", "Last Pay Dt Format", "Last Pmt Amt"],
+    ["TESTER, JOHN", 12345678, "FAKE SHOP ONE", 1250.00, null, 9.40, 40.00, "1-29", 46351, 65],
+    ["ROUTE, NOT ON", "111222333", "OTHER SHOP", 300.00, "PLAT149", 15.00, 15.00, "CUR", 46351, 15]
   ],
   "PPD": [
-    ["Account", "Name", "Employer Name", "Aging", "Balance", "Open to Buy", "MM", "COL MTD", "Last Pay Dt Format"],
-    ["987654321", "BOB EXAMPLE", "FAKE SHOP TWO", "CUR", 500.00, 75, 25.00, 0, "2026-10-10"]
+    ["Name", "Account", "Employer Name", "Balance", "Promo ID", "COL MTD", "Aging", "Last Pay Dt", "Last Pay Amt", "Open to Buy"],
+    ["EXAMPLE, BOB", "987654321", "FAKE SHOP TWO", 0.00, null, 85.58, "PPD", 46360, 25, 500.00]
   ]
 }
