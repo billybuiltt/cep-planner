@@ -3,7 +3,7 @@
 <!-- CSP: the page may load only the two pinned cdnjs scripts and may not send data anywhere.
      The sha256 values are hashes of the inline style and script blocks below: if you edit either block,
      recompute its hash or the browser will block it (the page stops working rather than becoming unsafe). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-UrVD/sorpybBrZOp1KY6dSi+SHPp12IC89aG4rcDpx0='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-uZUbM3AJxtP+osKh13TbC1eerUAWYcbDRSlRq1GqSQY='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snap-on CEP – Daily Prelist Planner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
@@ -149,9 +149,9 @@ function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
   <div class="tiny">Itemized on this route: Needs ${rec["Needs"].length} · On Order ${rec["On Order"].length} · Quotes ${rec["Quotes"].length}. Report totals above can cover more than the lines below (Quotes especially). Not guaranteed sales — verify live CEP.</div>`;
   if(col.length){
     const behind=col.filter(r=>r.arrears>0).length;
-    h+=`<h2 class="red">Collect Today — RA (${col.length})</h2><div class="tiny">${behind} behind (arrears over $0). Collect = Agreed Pmt + Arrears, capped at the balance, as printed on the prelist. Highest first.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Balance<th>Agreed<th>Arrears<th>WM<th>Collect</tr>`;
-    col.forEach(r=>h+=`<tr class="${r.arrears>0?"col":""}"><td class="${/NOT IDENTIFIED/.test(r.cust)?"warn":""}">${esc(r.cust)}<td>${esc(r.shop)}<td>${m2(r.bal)}<td>${m2(r.agreed)}<td class="${r.arrears>0?"red":""}">${m2(r.arrears)}<td>${r.wm??"—"}<td class="red">${money(r.collect)}</tr>`);
-    h+=`</table></div><div class="tiny">WM is shown as printed; its meaning is not confirmed yet. RA only. EC/SUB amounts are in the EC tables below. Confirm in live CEP before collecting.</div>`;
+    h+=`<h2 class="red">Collect Today — RA (${col.length})</h2><div class="tiny">${behind} behind (arrears over $0). Collect = Agreed Pmt + Arrears, capped at the balance, as printed on the prelist. Highest first.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Balance<th>Agreed<th>Arrears<th>Collect</tr>`;
+    col.forEach(r=>h+=`<tr class="${r.arrears>0?"col":""}"><td class="${/NOT IDENTIFIED/.test(r.cust)?"warn":""}">${esc(r.cust)}<td>${esc(r.shop)}<td>${m2(r.bal)}<td>${m2(r.agreed)}<td class="${r.arrears>0?"red":""}">${m2(r.arrears)}<td class="red">${money(r.collect)}</tr>`);
+    h+=`</table></div><div class="tiny">RA only. EC/SUB amounts are in the EC tables below. Confirm in live CEP before collecting.</div>`;
   }
   for(const sec of SECTIONS){
     const e=rec[sec];if(!e.length)continue;
