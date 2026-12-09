@@ -3,7 +3,7 @@
 <!-- CSP: the page may load only the two pinned cdnjs scripts and may not send data anywhere.
      The sha256 values are hashes of the inline style and script blocks below: if you edit either block,
      recompute its hash or the browser will block it (the page stops working rather than becoming unsafe). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-BkOx1rsc3Zy+G0iye8MQyj2/SnocRv5vlHKuwQWTgfo='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-UzqnvILa+ifB4g1vEwa5Wmkng2nm2kDkjflzKNOxu1M='; style-src 'sha256-5n7RcfSwf7ZU2Seps4cL7jeQs2IBMGFCEfWiqSU44FI='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snap-on CEP – Daily Prelist Planner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
@@ -39,7 +39,7 @@ td,th{border:1px solid var(--line);padding:4px 6px}.ppd{background:#E2EEFA;color
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const SECTIONS=["On Order","Needs","Quotes"];
 const norm=s=>String(s??"").replace(/\s+/g," ").trim();
-const money=v=>{const n=parseFloat(String(v).replace(/,/g,""));return isNaN(n)?"—":"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})};
+const money=v=>{const n=parseFloat(String(v).replace(/,/g,""));return isNaN(n)?"—":(n<0?"-$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=id=>document.getElementById(id);
 
@@ -55,7 +55,9 @@ async function pdfPages(file){
 }
 // Excel can store account numbers as numbers and drop leading zeros; pad both sides to 9 digits.
 const pad9=a=>String(a).padStart(9,"0");
-const REQ_COLS=["Account","Aging","Balance","Open to Buy","MM","COL MTD","Last Pay Dt Format"];
+// Real report: List has MM + "Last Pay Dt Format" + "Last Pmt Amt" (no Open to Buy);
+// PPD has "Last Pay Dt" + "Last Pay Amt" + Open to Buy (no MM). Only these are required:
+const REQ_COLS=["Account","Aging","Balance","COL MTD"];
 async function loadUnresolved(file){
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),data={},missing=[];
   for(const sh of ["List","PPD"]){
@@ -63,10 +65,12 @@ async function loadUnresolved(file){
     const rows=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:""});
     if(!rows.length){missing.push(`Sheet "${sh}" is empty`);continue}
     const hd=rows[0].map(norm),gone=REQ_COLS.filter(c=>!hd.includes(c));
+    if(!hd.includes("Last Pay Dt Format")&&!hd.includes("Last Pay Dt"))gone.push("Last Pay Dt");
     if(gone.length)missing.push(`Sheet "${sh}" is missing column${gone.length>1?"s":""}: ${gone.join(", ")}`);
     rows.slice(1).forEach(v=>{const o={};hd.forEach((h,i)=>o[h]=v[i]);
       const a=String(o.Account??"").replace(/\D/g,"");
-      if(a.length>=1&&a.length<=9){o._sheet=sh;o._account=pad9(a);data[o._account]=o}});
+      if(a.length>=1&&a.length<=9){o._sheet=sh;o._account=pad9(a);o._lastDt=o["Last Pay Dt Format"]||o["Last Pay Dt"]||"";
+        o._lastAmt=o["Last Pmt Amt"]??o["Last Pay Amt"]??"";data[o._account]=o}});
   }return{data,missing};
 }
 const PAT={"Stops":/Number of Stops\s+(\d+)/i,"Customers":/Number of Customers\s+(\d+)/i,"Active RA":/Number of Active RA\s+(\d+)/i,"Active EC":/Number of Active EC\s+(\d+)/i,
@@ -174,11 +178,13 @@ function extract(pages){
   commit(); // keep an EC/SUB row that sits at the very end of the report
   return{stats,rec,acct,ra,printed:pDate};
 }
-const fmt=v=>typeof v==="number"&&v>20000?XLSX.SSF.format("yyyy-mm-dd",v):String(v||"—").slice(0,10);
+const fmt=v=>{if(typeof v==="number"&&v>20000)return XLSX.SSF.format("mm/dd",v);const m=String(v||"").match(/^\d{4}-(\d\d)-(\d\d)/);return m?m[1]+"/"+m[2]:String(v||"—").slice(0,10)};
 // "check" = account number found on the prelist but no Cur Bal / Agreed Pmt next to it.
 const agreedCell=x=>x&&x.agreed!=null?money(x.agreed):`<span class="warn">— check</span>`;
 const m2=n=>n==null||isNaN(n)?"—":money(n);
-// "x/y" pair printed on EC/SUB rows; shown exactly as printed until its meaning is confirmed.
+// EC/SUB "x/y" pair: y = COL MTD (matches the unresolved report on every account checked).
+// x is unconfirmed (by header position it may be the amount due this week); shown as printed.
+const pairX=x=>x&&x.pair?esc(x.pair.split("/")[0]):"—";
 const pairCell=x=>x&&x.pair?esc(x.pair):"—";
 // Payment history cell (INFERRED from prelist history lines).
 const paysCell=h=>!h||!h.pays?"—":PAYS[h.pays]+(h.assumed?"*":"");
@@ -216,14 +222,14 @@ function render(stats,rec,matched,acct,unmatched,missing,ra=[]){
       gr[sh].forEach(x=>h+=`<div class="row"><div class="${/NOT IDENTIFIED/.test(x.customer)?"warn":""}">${esc(x.customer)}</div><div>${esc(x.detail)}</div></div>`)}
   }
   if(matched.length){
-    h+=`<h2>EC Account Watch</h2><div class="tiny">Matched by account number. PPD is a separate source status, not automatically delinquent.</div><div class="tw"><table><tr><th>Customer / Employer<th>Account<th>Source / Status<th>Balance<th>O2B<th>MM<th>Agreed Pmt<th>Prelist x/y<th>Col MTD<th>Last Pay<th>EC pmts seen (inferred)</tr>`;
+    h+=`<h2>EC Account Watch</h2><div class="tiny">Matched by account number. PPD is a separate source status, not automatically delinquent.</div><div class="tw"><table><tr><th>Customer / Employer<th>Account<th>Source / Status<th>Balance<th>O2B<th>MM<th>Agreed Pmt<th>Prelist x<th>Col MTD<th>Last Pay (confirmed)</tr>`;
     matched.forEach(r=>{let st=String(r.Aging||"—"),cl;
       if(r._sheet==="PPD"){cl="ppd";st="PPD • VERIFY"}else if(!["CUR","—",""].includes(st)){cl="ver";st+=" • VERIFY"}else{cl="cur";st="CURRENT • VERIFY"}
-      h+=`<tr class="${cl}"><td>${esc(r.Name||"Name unavailable")}<br>${esc(r["Employer Name"]||"")}<td>${r._account}<td>${r._sheet}${acct[r._account]?.type?" · "+acct[r._account].type:""}<br>${esc(st)}<td>${money(r.Balance)}<td>${money(r["Open to Buy"])}<td>${money(r.MM)}<td>${agreedCell(acct[r._account])}<td>${pairCell(acct[r._account])}<td>${money(r["COL MTD"])}<td>${esc(fmt(r["Last Pay Dt Format"]||r["Last Pay Dt"]))}<td>${histCell(acct[r._account]?.hist)}</tr>`});
-    h+=`</table></div><div class="tiny">MM = Monthly Minimum. O2B = available credit. "check" = account number found on the prelist but no Cur Bal / Agreed Pmt. Confirm in live CEP. ${HIST_NOTE}</div>`;
+      h+=`<tr class="${cl}"><td>${esc(r.Name||"Name unavailable")}<br>${esc(r["Employer Name"]||"")}<td>${r._account}<td>${r._sheet}${acct[r._account]?.type?" · "+acct[r._account].type:""}<br>${esc(st)}<td>${money(r.Balance)}<td>${money(r["Open to Buy"])}<td>${money(r.MM)}<td>${agreedCell(acct[r._account])}<td>${pairX(acct[r._account])}<td>${money(r["COL MTD"])}<td>${r._lastDt?esc(fmt(r._lastDt))+(r._lastAmt!==""?" · "+money(r._lastAmt):""):"—"}</tr>`});
+    h+=`</table></div><div class="tiny">MM = Monthly Minimum (List sheet only). O2B = available credit (PPD sheet only). Last Pay is from the unresolved report (confirmed; includes payments made direct to Snap-on). Prelist x = first number of the EC x/y pair; meaning not confirmed. "check" = account number found on the prelist but no Cur Bal / Agreed Pmt. Confirm in live CEP.</div>`;
   }
   if(unmatched.length){
-    h+=`<h2>Route EC/SUB Accounts Not on Unresolved Report (${unmatched.length})</h2><div class="tiny">On today's prelist but not found in the List or PPD sheets. Verify live CEP.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Account<th>Type<th>Agreed Pmt<th>Prelist x/y<th>Pmts seen (inferred)</tr>`;
+    h+=`<h2>Route EC/SUB Accounts Not on Unresolved Report (${unmatched.length})</h2><div class="tiny">On today's prelist but not found in the List or PPD sheets. Verify live CEP.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Account<th>Type<th>Agreed Pmt<th>Prelist x / COL MTD<th>Pmts seen (inferred)</tr>`;
     unmatched.forEach(a=>{const x=acct[a];
       h+=`<tr><td class="${x.cust?"":"warn"}">${esc(x.cust||"CUSTOMER NOT IDENTIFIED — REVIEW")}<td>${esc(x.shop||"—")}<td>${a}<td>${esc(x.type)}<td>${agreedCell(x)}<td>${pairCell(x)}<td>${histCell(x.hist)}</tr>`});
     h+=`</table></div><div class="tiny">"check" = account number found on the prelist but no Cur Bal / Agreed Pmt. ${HIST_NOTE}</div>`;

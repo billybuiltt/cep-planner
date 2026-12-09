@@ -145,6 +145,10 @@ const onRoute = Object.keys(acct).sort();
 eq("route accounts matched", onRoute.filter((a) => good.data[a]), ["012345678", "987654321"]);
 eq("route accounts not matched", onRoute.filter((a) => !good.data[a]), ["555666777"]);
 
+console.log("loadUnresolved(): real column layout");
+eq("last pay date/amount from both sheet layouts", [good.data["012345678"], good.data["987654321"]].map((o) => [o._lastDt, o._lastAmt]), [[46351, 65], [46360, 25]]);
+eq("prelist x/y second number = COL MTD", ["012345678", "987654321"].map((k) => +acct[k].pair.split("/")[1] === good.data[k]["COL MTD"]), [true, true]);
+
 console.log("loadUnresolved(): broken report");
 const bad = await app.loadUnresolved(fakeFile("unresolved-broken.json"));
 eq("problems reported", bad.missing, [

@@ -30,7 +30,9 @@ Users: the owner first, then his team, then possibly other franchisees. **The ap
 - **Collect** (prelist CTW) = Agreed Pmt + Arrears, capped at the balance. Verified on a real prelist.
 - Most customers pay on the 10th/25th; a few pay weekly (on truck day or Fridays). Shop truck days and usual pay pattern live in the `SHOPS` table in `index.html` (route setup; another franchisee edits it for their route).
 - EC/SUB payments made direct to Snap-on don't appear in prelist history, so never flag an EC/SUB account as missed from history alone.
-- Unknown prelist fields: **WM** (owner doesn't use it; parsed, not shown) and the EC/SUB **x/y** pair (shown as printed).
+- EC/SUB **x/y** pair on the prelist: **y = COL MTD** (matched the unresolved report on all 25 accounts checked). **x is unknown** (by header position possibly the amount due this week; not confirmed) and is shown as printed.
+- Unknown prelist field: **WM** (owner doesn't use it; parsed, not shown).
+- Unresolved Excel layout: `List` has MM, `Last Pay Dt Format`, `Last Pmt Amt` (no Open to Buy); `PPD` has `Last Pay Dt`, `Last Pay Amt`, Open to Buy (no MM). Required columns: Account, Aging, Balance, COL MTD, and a last-pay date. Its last pay includes payments made direct to Snap-on, so it is the **confirmed** last payment for EC accounts.
 
 ## Output: "TRUCK A: MY DAY"
 Compact and printable. Long or cluttered output is a bug.
@@ -62,9 +64,9 @@ Colors: **red** = payment due/collect · **orange** = important customer need ·
 | Stops, customers, needs, on order, quotes | Prelist PDF | Built |
 | Items per customer | Prelist PDF | Built |
 | EC match, agreed payment, balance, O2B | Prelist + unresolved Excel | Built (EC/SUB only) |
-| Arrears / collect-from amounts | Prelist RA row | Built (RA). EC x/y shown as printed, meaning unknown |
+| Arrears / collect-from amounts | Prelist RA row | Built (RA). EC x unknown; EC y = COL MTD |
 | Recent payments | Prelist RA/RA2/EC/SUB history lines | Built, inferred (about 5 weeks, no payment type) |
 | Pay pattern + missed last pay date | Prelist history + `SHOPS` table | Built, inferred. MISSED only when RA arrears > 0 |
-| Last payment date/amount | Unresolved Excel (Last Pay Dt, Last Pmt Amt) | Only for accounts on that report |
+| Last payment date/amount | Unresolved Excel (List/PPD) | Built, confirmed (EC/SUB accounts on that report) |
 | Autopay status, failed runs, next card date | Chrome+ export | Not built; export format unknown |
 | Items on hand, back orders, receiving | Chrome+ exports | Not built; export format unknown |
