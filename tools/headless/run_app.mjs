@@ -30,5 +30,5 @@ const keys = Object.keys(acct).sort();
 app.render(stats, rec, keys.filter((a) => un[a]).map((a) => un[a]), acct, keys.filter((a) => !un[a]), missing, ra, orders);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const banner = (work.notes || []).map((n) => `<div class="alert">${esc(n)}</div>`).join("");
-writeFileSync(outPath, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>TRUCK A: MY DAY</title>${style}</head><body>${banner}${el.out.innerHTML}<div class="tiny">Built ${esc(work.pulledAt || "")} by the scheduled task. Internal — do not leave at a stop.</div></body></html>`);
+writeFileSync(outPath, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Route Brief</title>${style}</head><body>${banner}${el.out.innerHTML}<div class="tiny">Built ${esc(work.pulledAt || "")} by the scheduled task. Internal — do not leave at a stop.</div></body></html>`);
 console.log(JSON.stringify({ customers: stats.Customers, ecAccounts: keys.length, matched: keys.filter((a) => un[a]).length, raRows: ra.length, orderLines: orders ? orders.lines.length : 0, problems: missing }));

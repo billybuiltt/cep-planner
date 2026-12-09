@@ -1,4 +1,4 @@
-"""Build the TRUCK A: MY DAY brief without a browser click (used by the scheduled task).
+"""Build the Route Brief without a browser click (used by the scheduled task).
 
 Usage:
   python3 tools/headless/build_brief.py --prelist P.pdf [--unresolved U.xlsx] [--orders O.xlsx]
