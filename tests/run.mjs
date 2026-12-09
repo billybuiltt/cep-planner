@@ -66,8 +66,9 @@ eq("summary stats", JSON.parse(JSON.stringify(stats)), {
   Stops: "2", Customers: "6", "Active RA": "4", "Active EC": "2",
   "Needs count": "2", "Needs value": "1,234.50",
   "On Order count": "3", "On Order value": "389.99",
-  "Quotes count": "1", "Quotes value": "4,200.00",
+  "Quotes count": "1", "Quotes value": "4,200.00", printed: "12/05",
 });
+eq("route day from the prelist footer", rec.routeDay, "Monday");
 
 console.log("extract(): items per customer");
 eq("Needs (incl. item list wrapped onto a second line)", pick(rec["Needs"]), [

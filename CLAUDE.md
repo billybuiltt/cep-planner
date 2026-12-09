@@ -3,7 +3,7 @@
 Read this before any work in this repo. These rules come from the owner (Billy McKee, Billy Built Tools LLC, Snap-on franchise, North Tampa). They override your own defaults.
 
 ## What this is
-A browser-only web app that turns the daily Snap-on CEP **prelist PDF** plus the weekly/monthly **unresolved-items Excel** into a short, printable daily brief styled **"TRUCK A: MY DAY"**. Users drop their files into the page; the app parses them in the browser and renders the brief (screen + print/PDF).
+A browser-only web app that turns the daily Snap-on CEP **prelist PDF** plus the weekly/monthly **unresolved-items Excel** into a short, printable daily **Route Brief** (formerly "TRUCK A: MY DAY"). Users drop their files into the page; the app parses them in the browser and renders the brief (screen + print/PDF).
 
 Users: the owner first, then his team, then possibly other franchisees. **The app must work with no AI involved.** An agent may feed it files, but a person must be able to do everything by hand.
 
@@ -36,9 +36,9 @@ Users: the owner first, then his team, then possibly other franchisees. **The ap
 - **Sales Order Status report** (optional third upload, Excel): open Snap-on orders, one tab per delivery window (past due/this week, 2-4, 5-8, 9-12, 13+ weeks), columns incl. Item, Qty, Planned Dlv Date, LineText. The owner's LineText usually names the customer by first name, short form or nickname plus day/shop; `ts`/`TS` = truck stock. A prelist On Order item gets the ETA of the order whose note names that customer, else of any open order for that part (marked †), else no date. The report date comes from the file name (`YYYY-MM-DD_...`). Past planned date = PAST DUE (orange; red is reserved for money).
 - **Never put real customer names anywhere in the repo, including code comments, test examples and PR text.** The repo is public. Use invented names (Fakename etc.) when an example needs a name.
 
-## Output: "TRUCK A: MY DAY"
+## Output: "Route Brief"
 Compact and printable. Long or cluttered output is a bug.
-1. Header: route + date.
+1. Header: "Route Brief – <route weekday>" (from the prelist footer "<Weekday> DST:") + prelist printed date.
 2. Summary cards: collect today ($ and customer count), EC due, items to give/deliver, items to pitch, customers/stops.
 3. Banners only when a source file is missing (e.g. receiving, back order, future-dated orders).
 4. Numbered daily priorities.
