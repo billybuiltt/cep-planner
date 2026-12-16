@@ -32,7 +32,7 @@ const ctx = vm.createContext({
   document: { getElementById: () => ({}) },
   console,
 });
-const app = vm.runInContext(appCode + "\n;({extract, loadUnresolved, pad9, histSum, loadOrders, matchOrders, nameKeys, noteNames})", ctx);
+const app = vm.runInContext(appCode + "\n;({extract, loadUnresolved, pad9, histSum, loadOrders, matchOrders, nameKeys, noteNames, o2bTargets})", ctx);
 
 // ---- fixture helpers ----
 function prelistPages(file) {
@@ -61,7 +61,7 @@ console.log("index.html: security hashes");
 }
 
 console.log("extract(): route summary");
-const { stats, rec, acct, ra } = app.extract(prelistPages("prelist-sample.txt"));
+const { stats, rec, acct, ra, o2b } = app.extract(prelistPages("prelist-sample.txt"));
 eq("summary stats", JSON.parse(JSON.stringify(stats)), {
   Stops: "2", Customers: "6", "Active RA": "4", "Active EC": "2",
   "Needs count": "2", "Needs value": "1,234.50",
@@ -103,6 +103,17 @@ eq("collect = agreed + arrears, capped at balance (every full row)",
   ra.filter((r) => r.arrears != null).every((r) => Math.abs(Math.min(r.agreed + r.arrears, r.bal) - r.collect) < 0.005), true);
 const col = ra.filter((r) => r.collect > 0 && r.bal > 0);
 eq("collect-today list: count and total", [col.length, +col.reduce((t, r) => t + r.collect, 0).toFixed(2)], [3, 707.12]);
+
+console.log("extract(): O2B targets");
+eq("O2B read from the customer line; blank O2B skipped", JSON.parse(JSON.stringify(o2b)), [
+  { shop: "FAKE SHOP ONE", cust: "JOHN TESTER", o2b: 5000 },
+  { shop: "FAKE SHOP TWO", cust: "MARY PLACEHOLDER", o2b: 2500 },
+]);
+eq("targets: clear first, customers behind (RA arrears) last, with needs/quotes counts",
+  JSON.parse(JSON.stringify(app.o2bTargets(o2b, ra, rec))).map((t) => [t.cust, t.o2b, t.arrears, t.needs, t.quotes]), [
+  ["MARY PLACEHOLDER", 2500, 0, 0, 0],
+  ["JOHN TESTER", 5000, 300, 1, 0],
+]);
 
 console.log("extract(): payment history (inferred)");
 const H = (r) => r.hist && [r.hist.n, r.hist.total, r.hist.last && r.hist.last.date, r.hist.neg.length];
