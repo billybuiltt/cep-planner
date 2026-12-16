@@ -2,7 +2,7 @@
   "_note": "FAKE unresolved report rows for tests. Column layout copies the real report: List has MM, 'Last Pay Dt Format', 'Last Pmt Amt' and no Open to Buy; PPD has 'Last Pay Dt', 'Last Pay Amt', Open to Buy and no MM. Account 12345678 is stored without its leading zero on purpose (Excel number) and must match prelist account 012345678. COL MTD matches the second number of each account's prelist x/y pair, as on the real reports.",
   "List": [
     ["Name", "Account", "Employer Name", "Balance", "Promo ID", "COL MTD", "MM", "Aging", "Last Pay Dt Format", "Last Pmt Amt"],
-    ["TESTER, JOHN", 12345678, "FAKE SHOP ONE", 1250.00, null, 9.40, 40.00, "1-29", 46351, 65],
+    ["TESTER, JOHN", 12345678, "FAKE SHOP ONE", 1250.00, "PLATSTRETCH", 9.40, 40.00, "1-29", 46351, 65],
     ["ROUTE, NOT ON", "111222333", "OTHER SHOP", 300.00, "PLAT149", 15.00, 15.00, "CUR", 46351, 15]
   ],
   "PPD": [

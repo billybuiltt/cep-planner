@@ -32,7 +32,7 @@ const ctx = vm.createContext({
   document: { getElementById: () => ({}) },
   console,
 });
-const app = vm.runInContext(appCode + "\n;({extract, loadUnresolved, pad9, histSum, loadOrders, matchOrders, nameKeys, noteNames})", ctx);
+const app = vm.runInContext(appCode + "\n;({extract, loadUnresolved, pad9, histSum, loadOrders, matchOrders, nameKeys, noteNames, bigTicket})", ctx);
 
 // ---- fixture helpers ----
 function prelistPages(file) {
@@ -74,6 +74,7 @@ console.log("extract(): items per customer");
 eq("Needs (incl. item list wrapped onto a second line)", pick(rec["Needs"]), [
   ["FAKE SHOP ONE", "JOHN TESTER", "1/2 DR IMPACT WRENCH CT9075, 14.4V BATTERY CTB8185, QUICK DRIVER QD4"],
   ["FAKE SHOP TWO", "BOB EXAMPLE", "FLASHLIGHT ECLPF052"],
+  ["FAKE SHOP TWO", "MARY PLACEHOLDER", "ROLL CART KRSC46"],
 ]);
 eq("On Order (incl. shop-level order)", pick(rec["On Order"]), [
   ["FAKE SHOP ONE", "(shop account)", "FAKEPART1"],
@@ -156,6 +157,20 @@ eq("problems reported", bad.missing, [
   'Sheet "List" is missing column: COL MTD',
   'Sheet "PPD" not found',
 ]);
+
+console.log("Big-ticket focus: O2B room for a toolbox or roll cart");
+{
+  eq("O2B read from each customer line (blank = none)", rec.custs.map((c) => [c.cust, c.o2b]), [
+    ["JOHN TESTER", 5000], ["JANE SAMPLE", null], ["BOB EXAMPLE", 2400], ["MARY PLACEHOLDER", 3200], ["PAUL CREDIT", 8000],
+  ]);
+  const bt = app.bigTicket(rec, ra, acct, good.data);
+  eq("picks: interest in a cart first, then highest O2B", bt.picks.map((p) => [p.cust, p.tier]), [
+    ["MARY PLACEHOLDER", "Roll cart (up to $3,000.00)"], ["PAUL CREDIT", "Toolbox ($5,000+)"],
+  ]);
+  eq("skipped: stretch promo (John), behind (Bob)", JSON.parse(JSON.stringify(bt.skipped)), { behind: 1, promo: 1, low: 0 });
+  eq("why: Needs item + unknown promo shown", bt.picks[0].why, ["Needs: ROLL CART KRSC46", "RA current", "EC not on unresolved report: promo unknown"]);
+  eq("RA-only customer: promo none on file", bt.picks[1].why.includes("no EC account: promo none on file"), true);
+}
 
 console.log("Sales Order Status: ETAs for On Order items");
 {

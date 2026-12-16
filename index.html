@@ -3,7 +3,7 @@
 <!-- CSP: the page may load only the two pinned cdnjs scripts and may not send data anywhere.
      The sha256 values are hashes of the inline style and script blocks below: if you edit either block,
      recompute its hash or the browser will block it (the page stops working rather than becoming unsafe). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-Cg3ywEEO0T7aQLWHvXWB+06jkLJSGDyAL88IB4pjdKM='; style-src 'sha256-A5cgmlByzbUIIMVyUBk51RiQst6s0qIvUdUwnWwla84='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-mbx7c883CNZk0jmhEehaw9Hz7jcFxtTiV0ZcZW7qd2A='; style-src 'sha256-c4yJjsSImV2s1OMMWpu276F9OBveNhyAPGOWl04vDN0='; worker-src blob:; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snap-on CEP – Daily Prelist Planner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
@@ -23,7 +23,7 @@ button{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px
 .alert{border:2px solid #b45309;background:#FFF5CC;color:#1E2937;border-radius:8px;padding:8px 12px;margin:12px 0}.alert ul{margin:4px 0 0;padding-left:20px}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{background:var(--navy);color:var(--bg);text-align:left}
 td,th{border:1px solid var(--line);padding:4px 6px}.ppd{background:#E2EEFA;color:#1E2937}.ver{background:#FFF5CC;color:#1E2937}.cur{background:#E1F2E6;color:#1E2937}
-.red{color:#b91c1c;font-weight:700}.blue{color:#1d4ed8;font-weight:700}.card.collect{border-left:5px solid #b91c1c}.col{background:#FDE8E8;color:#1E2937}
+.red{color:#b91c1c;font-weight:700}.blue{color:#1d4ed8;font-weight:700}.green{color:#15803d;font-weight:700}.card.collect{border-left:5px solid #b91c1c}.col{background:#FDE8E8;color:#1E2937}
 @media print{.noprint{display:none}body{padding:0}}
 </style></head><body>
 <div id="app">
@@ -39,6 +39,37 @@ td,th{border:1px solid var(--line);padding:4px 6px}.ppd{background:#E2EEFA;color
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const SECTIONS=["On Order","Needs","Quotes"];
+// ---- Big-ticket focus: 1-2 customers with Snap-on Credit room for a toolbox or roll cart ----
+// ROUTE SETUP: tiers by O2B (Snap-on Credit open to buy, printed on each prelist customer line).
+const BIG={boxMin:5000,cartMin:1500,cartMax:3000,picks:2,bench:3};
+// Unresolved-report Promo IDs that make an account ineligible (stretch / overturn plans).
+const BIG_BAD_PROMO=/STRETCH|STRCH|OVERTURN|OVRTURN|OVT/i;
+const BIG_ITEM=/\b(KRL|KCP|KEN|KMP|KHP|KTL|KRSC|KRBC|EPIQ|MASTERS?)\w*|ROLL ?CA(RT|B)|TOOL ?BOX|BOX\b|CART\b/i;
+function bigTicket(rec,ra,acct,un){
+  const key=(c,s)=>c+"|"+s,raBy={},ecBy={},intr={};
+  ra.forEach(r=>raBy[key(r.cust,r.shop)]=r);
+  Object.entries(acct).forEach(([k,a])=>(ecBy[key(a.cust,a.shop)]??=[]).push({k,a,u:un[k]}));
+  ["Quotes","Needs"].forEach(sec=>rec[sec].forEach(x=>{if(BIG_ITEM.test(x.detail))(intr[key(x.customer,x.shop)]??=[]).push(sec+": "+x.detail)}));
+  const out={picks:[],bench:[],skipped:{behind:0,promo:0,low:0}};const ok=[];
+  (rec.custs||[]).forEach(c=>{
+    if(c.o2b==null||c.cust==="(shop account)")return;
+    if(c.o2b<BIG.cartMin){out.skipped.low++;return}
+    const k=key(c.cust,c.shop),r=raBy[k],ecs=ecBy[k]||[];
+    const promos=ecs.map(e=>e.u&&String(e.u["Promo ID"]||"").trim()).filter(Boolean);
+    if(promos.some(p=>BIG_BAD_PROMO.test(p))){out.skipped.promo++;return}
+    const ecLate=ecs.some(e=>e.u&&e.u._sheet==="List"&&!/^(CUR|PPD)$/i.test(String(e.u.Aging||"").trim()));
+    if((r&&r.arrears>0)||(r&&r.hist&&r.hist.missed)||ecLate){out.skipped.behind++;return}
+    const ppd=ecs.some(e=>e.u&&/^PPD$/i.test(String(e.u.Aging||"").trim()));
+    const tier=c.o2b>=BIG.boxMin?"Toolbox ($5,000+)":`Roll cart (up to ${money(Math.min(BIG.cartMax,c.o2b))})`;
+    const why=[];if(intr[k])why.push(...intr[k]);if(ppd)why.push("EC paid ahead (PPD)");
+    if(r&&r.bal>0)why.push("RA current");else if(r)why.push("no RA balance");
+    const onRep=ecs.some(e=>e.u);
+    if(!ecs.length)why.push("no EC account: promo none on file");else if(promos.length)why.push("promo "+promos.join("/"));else why.push(onRep?"no promo on file":"EC not on unresolved report: promo unknown");
+    ok.push({...c,tier,why,score:(intr[k]?2:0)+(ppd?1:0),});
+  });
+  ok.sort((a,b)=>b.score-a.score||b.o2b-a.o2b);
+  out.picks=ok.slice(0,BIG.picks);out.bench=ok.slice(BIG.picks,BIG.picks+BIG.bench);return out;
+}
 // ---- Sales Order Status report (optional): open Snap-on orders with planned delivery dates ----
 const xlDate=v=>{if(v===""||v==null)return null;if(typeof v==="number"){const u=new Date(Date.UTC(1899,11,30)+Math.round(v*864e5));return new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate())}
   const d=new Date(v);return isNaN(d)?null:new Date(d.getFullYear(),d.getMonth(),d.getDate())};
@@ -168,7 +199,7 @@ function histSum(e,pDate,shop,behind){
 function extract(pages){
   const stats={},sum=pages[0]||"";
   for(const k in PAT){const m=sum.match(PAT[k]);if(m)stats[k]=m[1]}
-  const rec={};SECTIONS.forEach(s=>rec[s]=[]);const seen=new Set(),acct={},ra=[];
+  const rec={};SECTIONS.forEach(s=>rec[s]=[]);const seen=new Set(),acct={},ra=[],custs=[];
   let shop="SHOP NOT IDENTIFIED — REVIEW",cust="",last=null,cur=null,orph=[],hist={},hTxt={},hOpen=null,hPend=[];
   const pm0=(pages[0]||"").match(/Printed:\s*\w+,\s*(\w+ \d{1,2}, \d{4})/),pDate=pm0&&!isNaN(new Date(pm0[1]))?new Date(pm0[1]):new Date(new Date().toDateString());
   const commit=()=>{if(cur&&cur.acct)acct[pad9(cur.acct)]={type:cur.type,bal:cur.bal,agreed:cur.agreed,pair:cur.pair??null,cust:cur.cust,shop:cur.shop,hist:histSum(cur.h[cur.type],pDate,cur.shop,false)};cur=null};
@@ -176,7 +207,8 @@ function extract(pages){
     text.split("\n").map(norm).filter(Boolean).forEach(line=>{
       let m;
       if(/Fax\/Other/.test(line)){m=line.match(CUSTL);shop=m?m[1]:line.split(/\s+\d{3}-/)[0];cust="(shop account)";last=null;orph=[];commit();hist={};hTxt={};hOpen=null;hPend=[];return}
-      if((m=line.match(CUSTL))){cust=m[1];last=null;orph=[];commit();hist={};hTxt={};hOpen=null;hPend=[];return}
+      if((m=line.match(CUSTL))){cust=m[1];last=null;orph=[];commit();hist={};hTxt={};hOpen=null;hPend=[];
+        const ob=line.match(/O2B:\s*(-?[\d,]+\.\d{2})\s*$/);custs.push({cust,shop,o2b:ob?num(ob[1]):null});return}
       if(!cur&&isHFrag(line)){if(hOpen){hTxt[hOpen]+=" "+line;hist[hOpen]=hEntries(hTxt[hOpen])}else hPend.push(line);return}
       if(!cur&&(m=line.match(HLABEL))&&(!m[2]||/^-?[\d,]+\.\d{2}:|^\d\d\/\d\d/.test(m[2]))){
         const t=m[1].replace(" History","");hTxt[t]=hPend.join(" ")+" "+m[2];hist[t]=hEntries(hTxt[t]);hPend=[];hOpen=t;return}
@@ -219,6 +251,7 @@ function extract(pages){
   {const L=pages.join("\n").split("\n").map(norm),W=/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b(?:\s+DST:.*)?$/;
    for(let i=0;i<L.length&&!rec.routeDay;i++)if(/\bDST:/.test(L[i]))for(let j=Math.max(0,i-2);j<=Math.min(L.length-1,i+2);j++){const w=L[j].match(W);if(w){rec.routeDay=w[1];break}}}
   if(pm0)stats.printed=md(pDate);
+  rec.custs=custs;
   return{stats,rec,acct,ra,printed:pDate};
 }
 const fmt=v=>{if(typeof v==="number"&&v>20000)return XLSX.SSF.format("mm/dd",v);const m=String(v||"").match(/^\d{4}-(\d\d)-(\d\d)/);return m?m[1]+"/"+m[2]:String(v||"—").slice(0,10)};
@@ -253,6 +286,13 @@ function render(stats,rec,matched,acct,unmatched,missing,ra=[],orders=null){
   <div class="card"><b>ACCOUNT MATCHES</b>${matched.length}</div></div>
   <h2>Today's Execution Order</h2><ol><li><b>Account follow-up</b> — verify current CEP status before discussing amounts.</li><li><b>Close the loop</b> — confirm ready, backordered, warranty and repair items first.</li><li><b>Work Needs</b> — confirm exact tool, urgency and budget; no pressure.</li><li><b>Follow up Quotes</b> — confirm customer, amount and status before treating as active.</li></ol>
   <div class="tiny">Itemized on this route: Needs ${rec["Needs"].length} · On Order ${rec["On Order"].length} · Quotes ${rec["Quotes"].length}. Report totals above can cover more than the lines below (Quotes especially). Not guaranteed sales — verify live CEP.</div>`;
+  const bt=bigTicket(rec,ra,acct,Object.fromEntries((matched||[]).map(r=>[r._account,r])));
+  if(bt.picks.length){
+    h+=`<h2 class="green">Big-Ticket Focus (${bt.picks.length})</h2><div class="tiny">1–2 customers with Snap-on Credit room (O2B on the prelist). Toolbox if O2B ≥ $5,000; roll cart if $1,500–$4,999. Skipped: ${bt.skipped.behind} behind, ${bt.skipped.promo} on stretch/overturn promos, ${bt.skipped.low} under $1,500. Confirm O2B in live CEP before quoting.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>O2B<th>Pitch<th>Why</tr>`;
+    bt.picks.forEach(p=>h+=`<tr><td><b>${esc(p.cust)}</b><td>${esc(p.shop)}<td class="green">${money(p.o2b)}<td><b>${esc(p.tier)}</b><td>${p.why.map(esc).join(" · ")}</tr>`);
+    h+=`</table></div>`;
+    if(bt.bench.length)h+=`<div class="tiny">Also has room: ${bt.bench.map(p=>esc(p.cust)+" "+money(p.o2b)).join(" · ")}</div>`;
+  }
   if(col.length){
     const behind=col.filter(r=>r.arrears>0).length,none=col.filter(r=>r.hist&&!r.hist.n).length,miss=col.filter(r=>r.hist&&r.hist.missed).length;
     h+=`<h2 class="red">Collect Today — RA (${col.length})</h2><div class="tiny">${behind} behind (arrears over $0)${miss?` · <span class="red">${miss} missed last pay date</span>`:""}${none?` · ${none} with no payment seen`:""}. Collect = Agreed Pmt + Arrears, capped at the balance, as printed on the prelist. Highest first.</div><div class="tw"><table><tr><th>Customer<th>Shop<th>Balance<th>Agreed<th>Arrears<th>Collect<th>Pays<th>Last pmt · seen in history</tr>`;
