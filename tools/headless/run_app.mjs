@@ -21,13 +21,13 @@ const el = {};
 const app = vm.runInContext(code + "\n;({extract,render,loadUnresolved,loadOrders,matchOrders})",
   vm.createContext({ pdfjsLib: { GlobalWorkerOptions: {} }, XLSX, console, document: { getElementById: (id) => (el[id] ??= {}) } }));
 const file = (obj, name = "") => ({ name, arrayBuffer: async () => Buffer.from(JSON.stringify(obj)) });
-const { stats, rec, acct, ra, printed } = app.extract(work.pages);
+const { stats, rec, acct, ra, o2b, printed } = app.extract(work.pages);
 let un = {}, missing = ["Weekly Unresolved report not found: EC matching skipped"];
 if (work.unresolved) ({ data: un, missing } = await app.loadUnresolved(file(work.unresolved)));
 let orders = null;
 if (work.orders) { orders = await app.loadOrders(file(work.orders.sheets, work.orders.name)); app.matchOrders(rec["On Order"], orders.lines, orders.ref || printed); }
 const keys = Object.keys(acct).sort();
-app.render(stats, rec, keys.filter((a) => un[a]).map((a) => un[a]), acct, keys.filter((a) => !un[a]), missing, ra, orders);
+app.render(stats, rec, keys.filter((a) => un[a]).map((a) => un[a]), acct, keys.filter((a) => !un[a]), missing, ra, orders, o2b);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const banner = (work.notes || []).map((n) => `<div class="alert">${esc(n)}</div>`).join("");
 writeFileSync(outPath, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Route Brief</title>${style}</head><body>${banner}${el.out.innerHTML}<div class="tiny">Built ${esc(work.pulledAt || "")} by the scheduled task. Internal — do not leave at a stop.</div></body></html>`);
